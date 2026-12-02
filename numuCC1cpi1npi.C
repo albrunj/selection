@@ -195,7 +195,8 @@ void draw_matrix(TH2D* hMatrix, const char* title, const char* outputFileName, b
 void draw_stacked_hist(const std::map<TString, TH1F*>& histograms, const char* title, const char* variable, const char* outputFileName, double wpot = 1.0){
 
     // Create canvas
-    TCanvas* canvas = new TCanvas("canvas", title, 800, 600);
+    TCanvas* canvas = new TCanvas("canvas", title, 1100, 700);
+    canvas->SetRightMargin(0.35);
 
     // Create stack
     THStack* stack = new THStack("stack", title);
@@ -231,8 +232,13 @@ void draw_stacked_hist(const std::map<TString, TH1F*>& histograms, const char* t
     stack->GetYaxis()->SetRangeUser(0, stack->GetMaximum() * 1.2);
 
     // Create legend
-    TLegend* legend = new TLegend(0.55, 0.55, 0.95, 0.93);
-    legend->SetNColumns(2);
+    TLegend* legend = new TLegend(0.68, 0.3, 0.99, 0.84);
+    legend->SetTextFont(42);
+    legend->SetTextSize(0.03);
+    legend->SetBorderSize(0);
+    legend->SetFillColor(kWhite);
+    legend->SetFillStyle(1001);
+    //legend->SetNColumns(2);
     for (const auto& pair : histograms) {
         std::string title = pair.second->GetTitle();
         float pct = (pair.second->Integral() / total_integral) * 100;
@@ -325,7 +331,8 @@ std::map<TString, TH1F*> create_stack_hist_mode(const TString& varName, int nbin
 
 void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, const char* inputDirectoryName = "nuselection", const char* inputTreeName = "NeutrinoSelectionFilter",
                     const char* lanternDirectoryName = "lantern", const char* lanternTreeName = "EventTree", const char* wirecellDirectoryName = "wcpselection", const char* wirecellTreeName1 = "T_PFeval",
-                    const char* wirecellTreeName2 = "T_eval", const char* wirecellTreeName3 = "T_pot", const char* wirecellTreeName4 = "T_KINEvars", const char* wirecellTreeName5 = "T_spacepoints") {
+                    const char* wirecellTreeName2 = "T_eval", const char* wirecellTreeName3 = "T_pot", const char* wirecellTreeName4 = "T_KINEvars", const char* wirecellTreeName5 = "T_spacepoints",
+                    const char* wirecellTreeName6 = "T_BDTvars") {
     
     // General plotting options
     //gStyle->SetOptTitle(0);
@@ -419,6 +426,12 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         return;
     }
 
+    TTree* wirecellTree6 = (TTree*)wirecellDir->Get(wirecellTreeName6);
+    if (!wirecellTree6){
+        std::cerr << "Error: Could not find TTree " << wirecellTreeName6 << std::endl;
+        return;
+    }
+
     //create output file
     TFile* outputFile = new TFile(outputFileName, "RECREATE");
     if (!outputFile || outputFile->IsZombie()) {
@@ -508,13 +521,14 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
     constexpr float NEUTRAL_PI_SHOWER_SCORE_CUT = 0.2; //less than
     constexpr float NEUTRAL_PI_VTX_ALIGNMENT_CUT = 0.8;
     constexpr float NEUTRAL_PI_CONV_DIST_CUT = 3.; // cm 
-    constexpr float NEUTRAL_PI1_CONV_DIST_MAX_CUT = 110.; // cm 
-    constexpr float NEUTRAL_PI2_CONV_DIST_MAX_CUT = 120.; // cm 
+    constexpr float NEUTRAL_PI_CONV_DIST_CUT_1 = 110.; // cm 
+    constexpr float NEUTRAL_PI_CONV_DIST_CUT_2 = 120.; // cm 
     constexpr float NEUTRAL_PI_SHR1_ENERGY_CUT = 0.020; // GeV
     constexpr float NEUTRAL_PI_SHR2_ENERGY_CUT = 0.02; // GeV
+    constexpr float NEUTRAL_PI_ENERGY_CUT = 0.07; // GeV
     constexpr float NEUTRAL_PI_SHR_DEDX_CUT = 1.; // MeV/cm
     constexpr float SHOWER_TRK_LEN_CUT = 250.; // cm
-    constexpr float SHOWER_OPEN_ANGLE_CUT = 3.036; // degrees
+    constexpr float SHOWER_OPEN_ANGLE_CUT = 174; // degrees
     constexpr float SHOWER_SUBCLUSTER_CUT = 5.;
     constexpr float SHOWER_PHOTON_SCORE_CUT = 0.6; //greater than
     constexpr float NEUTRAL_PI_INVARM_MIN_CUT = 0.04; // GeV/c^2
@@ -709,6 +723,20 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
     //kine vars
     Float_t kine_nu_e = 0;
+    Int_t kine_pi0_flag = 0;
+    Float_t kine_pi0_mass = 0;
+    Float_t kine_pi0_e1 = 0;
+    Float_t kine_pi0_e2 = 0;
+    Float_t kine_pi0_theta1 = 0;
+    Float_t kine_pi0_theta2 = 0;
+    Float_t kine_pi0_openangle = 0;
+    Float_t kine_pi0_conv1_dist = 0;
+    Float_t kine_pi0_conv2_dist = 0;
+
+    //bdt vars
+    Float_t bdt_numu_score = 0;
+    Float_t match_FC = 0;
+    Float_t numu_cc_flag = 0;
 
     //spacepoints
 
@@ -732,6 +760,7 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
     Float_t reco_larpid_pi_score[kMaxTracks] = {};
     Float_t reco_larpid_ph_score[kMaxTracks] = {};
     Int_t reco_truthMatch_pdg[kMaxTracks] = {};
+    Int_t reco_mother[kMaxTracks] = {};
     
 
 
@@ -877,6 +906,15 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
     //T_KINEvars
     wirecellTree4->SetBranchAddress("kine_reco_Enu", &kine_nu_e);
+    wirecellTree4->SetBranchAddress("kine_pio_flag", &kine_pi0_flag);
+    wirecellTree4->SetBranchAddress("kine_pio_mass", &kine_pi0_mass);
+    wirecellTree4->SetBranchAddress("kine_pio_energy_1", &kine_pi0_e1);
+    wirecellTree4->SetBranchAddress("kine_pio_energy_2", &kine_pi0_e2);
+    wirecellTree4->SetBranchAddress("kine_pio_theta_1", &kine_pi0_theta1);
+    wirecellTree4->SetBranchAddress("kine_pio_theta_2", &kine_pi0_theta2);
+    wirecellTree4->SetBranchAddress("kine_pio_angle", &kine_pi0_openangle);
+    wirecellTree4->SetBranchAddress("kine_pio_dis_1", &kine_pi0_conv1_dist);
+    wirecellTree4->SetBranchAddress("kine_pio_dis_2", &kine_pi0_conv2_dist);
 
     //T_PFevals branch addresses
     wirecellTree1->SetBranchAddress("reco_nuvtxX", &reco_nuvtxX);
@@ -898,7 +936,12 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
     wirecellTree1->SetBranchAddress("reco_larpid_pidScore_pi", &reco_larpid_pi_score);
     wirecellTree1->SetBranchAddress("reco_larpid_pidScore_ph", &reco_larpid_ph_score);
     wirecellTree1->SetBranchAddress("reco_truthMatch_pdg", &reco_truthMatch_pdg);
+    wirecellTree1->SetBranchAddress("reco_mother", &reco_mother);
 
+    //bdt vars
+    wirecellTree6->SetBranchAddress("numu_score", &bdt_numu_score);
+    wirecellTree6->SetBranchAddress("match_isFC", &match_FC);
+    wirecellTree6->SetBranchAddress("numu_cc_flag", &numu_cc_flag);
 
     //create output tree
     TTree* outputTree = new TTree("outputTree", "Output Tree");
@@ -1175,6 +1218,7 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         wirecellTree1->GetEntry(iEntry);
         wirecellTree2->GetEntry(iEntry);
         wirecellTree4->GetEntry(iEntry);
+        wirecellTree6->GetEntry(iEntry);
 
         Float_t weight = weightSpline * weightTune;
         if (!(std::isfinite(weight) && weight >= 0. && weight <= 30.)) weight = 1.0; //check for unphysical weight values and set to 1 if found
@@ -1358,13 +1402,17 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         Int_t pion_candidate_idx_pand = BOGUS_INDEX;
         Int_t lead_shower_idx_pand = BOGUS_INDEX;
         Int_t sublead_shower_idx_pand = BOGUS_INDEX;
+        Int_t sublead_shower_idx2_pand = BOGUS_INDEX;
         Int_t shower_idx_pand = BOGUS_INDEX;
         float E_shr1_pand = 0;
+        float E_shr2_pand = 0;
+        float E_shr3_pand = 0;
         Int_t n_cpions_pand = 0;
         Int_t n_npions_pand = 0;
         Int_t n_muons_pand = 0;
         Int_t n_showers_pand = 0;
         Int_t n_mips_pand = 0;
+        Int_t n_photons_pand = 0;
 
         size_t nReconstructedParticles = npfps;
 
@@ -1499,7 +1547,20 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
                     }
                     if (energy > NEUTRAL_PI_SHR2_ENERGY_CUT) { //apply energy cut to help separate from low energy showers
                         pand_photon_true_pdg.push_back(true_pdg);
-                    
+                        n_photons_pand++;
+                        if (lead_shower_idx_pand == BOGUS_INDEX) {
+                            lead_shower_idx_pand = i;
+                            E_shr1_pand = energy;
+                        }
+                        else if (sublead_shower_idx_pand == BOGUS_INDEX) {
+                            sublead_shower_idx_pand = i;
+                            E_shr2_pand = energy;
+                        }
+                        else if (sublead_shower_idx2_pand == BOGUS_INDEX) {
+                            sublead_shower_idx2_pand = i;
+                            E_shr3_pand = energy;
+                        }
+                        
                         if (shower_idx_pand == BOGUS_INDEX) {
                             shower_idx_pand = i;
                             E_shr1_pand = energy;
@@ -1510,6 +1571,7 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
                         TVector3 dir1(shr_px->at(i), shr_py->at(i), shr_pz->at(i));
                         TVector3 dir2(shr_px->at(shower_idx_pand), shr_py->at(shower_idx_pand), shr_pz->at(shower_idx_pand));
                         float openangle = dir1.Angle(dir2);
+                        
                         if (openangle > SHOWER_OPEN_ANGLE_CUT) continue; //apply open angle cut to help separate from single showers and misreconstructed tracks
                         float invMass = std::sqrt(2*E_shr1_pand*E_shr2*(1-cos(openangle)));
                         if (invMass < NEUTRAL_PI_INVARM_MIN_CUT || invMass > NEUTRAL_PI_INVARM_MAX_CUT) continue; //apply invariant mass cut to help separate from single showers and misreconstructed tracks
@@ -1534,6 +1596,17 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
                     }
                 }
             }
+
+            /*
+            if (n_photons_pand >= 3){
+                Float_t E_tot = E_shr1_pand + E_shr2_pand + E_shr3_pand;
+                if (E_tot > NEUTRAL_PI_ENERGY_CUT){
+                    n_npions_pand++;
+                    output_npi_E_pand = E_tot;
+                    output_npi_p_pand = std::sqrt(E_tot*E_tot - PI_ZERO_MASS*PI_ZERO_MASS);
+                }
+            }*/
+            
             
             //pi0 candidate if only one shower passes selection (to help with efficiency, since pi0 reconstruction is not very efficient and we don't want to lose too many signal events, but still want to apply some selection to help with purity)
             if (n_npions_pand == 0 && shower_idx_pand != BOGUS_INDEX){
@@ -1997,6 +2070,8 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
         bool gen_nu = (match_found == 1 && stm_eventtype != 0 && stm_lowenergy == 0 && stm_LM == 0 && stm_TGM == 0 && stm_STM == 0 && stm_FullDead == 0 && kine_nu_e > 0);
 
+        bool other_presel = (bdt_numu_score > 0.9 && numu_cc_flag >= 0); //numu CC
+
         size_t n_particles_wc = reco_ntracks;
 
         for (size_t j = 0; j < n_particles_wc; ++j){
@@ -2010,6 +2085,7 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
             Float_t* start_mom = reco_startMomentum[j];
             Float_t* end_mom = reco_endMomentum[j];
             Float_t true_pdg = std::abs(reco_truthMatch_pdg[j]);
+            Int_t mother_id = reco_mother[j];
 
             Float_t distToVtx = std::sqrt(std::pow(start[0] - reco_nuvtxX, 2) + std::pow(start[1] - reco_nuvtxY, 2) + std::pow(start[2] - reco_nuvtxZ, 2));
             Float_t reco_energy = start_mom[3]; //in GeV
@@ -2017,16 +2093,19 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
             bool isContained = (end[0] > FV_X_MIN && end[0] < FV_X_MAX && end[1] > FV_Y_MIN && end[1] < FV_Y_MAX && end[2] > FV_Z_MIN && end[2] < FV_Z_MAX);
             Float_t mom = std::sqrt(end_mom[0]*end_mom[0] + end_mom[1]*end_mom[1] + end_mom[2]*end_mom[2]); //in GeV/c
 
-            if (larpid_mu > MUON_SCORE_CUT || larpid_pi > CHARGED_PI_SCORE_CUT) n_mips_wc++; //count number of mip-like tracks based on score
+            if (mother_id != 0) continue; //skip if not primary particle
+            if (pdg == 2112 || pdg == 22) continue; //skip if "pseudo" particles
+
+            if (pdg == MUON || pdg == PI_PLUS) n_mips_wc++; //count number of mip-like tracks based on score
 
             if (isContained) n_cont_wc++; //count number of contained particles
 
-            if (distToVtx < MUON_LANTERN_VTX_DISTANCE_CUT && larpid_mu > MUON_SCORE_CUT && trk_len > MUON_LENGTH_CUT && reco_energy > MUON_E_RANGE_MIN_CUT) {
+            if (distToVtx < MUON_LANTERN_VTX_DISTANCE_CUT && pdg == MUON && trk_len > MUON_LENGTH_CUT && reco_energy > MUON_E_RANGE_MIN_CUT) {
                 if (isContained && reco_energy > MUON_E_RANGE_MAX_CUT) continue; //apply energy cut for contained tracks to help separate from misreconstructed tracks
                 if (!isContained && trk_len < MUON_UNCONTAINED_LENGTH_CUT) continue; //apply length cut for uncontained tracks to help separate from misreconstructed tracks
                 if (!isContained && reco_energy < MUON_E_MCS_MIN_CUT) continue; //apply energy cut for uncontained tracks to help separate from misreconstructed tracks
                 muon_candidate_indices_wc.push_back(j);
-                muon_scores_wc.push_back(larpid_mu);
+                muon_scores_wc.push_back(trk_len); //use track length as score for muon candidate selection, since longer tracks are more likely to be muons
                 n_muons_wc++;
                 output_mu_E_wc = reco_energy;
                 output_mu_p_wc = mom;
@@ -2052,7 +2131,8 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
             muon_candidate_idx_wc = muon_candidate_indices_wc[0];
         }
 
-        presel_wc = (in_fv_wc && muon_candidate_idx_wc != BOGUS_INDEX && gen_nu && n_cont_wc >= 1); 
+        //presel_wc = (in_fv_wc && muon_candidate_idx_wc != BOGUS_INDEX && gen_nu && n_cont_wc >= 1); 
+        presel_wc = (in_fv_wc && muon_candidate_idx_wc != BOGUS_INDEX && other_presel && n_cont_wc >= 1); 
        
         //pion candidate selection if passes preselection
         if (presel_wc){
@@ -2073,15 +2153,18 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
                 Float_t* start_mom = reco_startMomentum[j];
                 Float_t* end_mom = reco_endMomentum[j];
                 Float_t true_pdg = std::abs(reco_truthMatch_pdg[j]);
+                Float_t mother_id = reco_mother[j];
 
                 Float_t distToVtx = std::sqrt(std::pow(start[0] - reco_nuvtxX, 2) + std::pow(start[1] - reco_nuvtxY, 2) + std::pow(start[2] - reco_nuvtxZ, 2));
                 Float_t reco_energy = start_mom[3]; //in GeV
                 Float_t trk_len = std::sqrt(std::pow(end[0] - start[0], 2) + std::pow(end[1] - start[1], 2) + std::pow(end[2] - start[2], 2));
                 bool isContained = (end[0] > FV_X_MIN && end[0] < FV_X_MAX && end[1] > FV_Y_MIN && end[1] < FV_Y_MAX && end[2] > FV_Z_MIN && end[2] < FV_Z_MAX);
-                Float_t mom = std::sqrt(end_mom[0]*end_mom[0] + end_mom[1]*end_mom[1] + end_mom[2]*end_mom[2]); //in GeV/c
+                Float_t mom = std::sqrt(start_mom[0]*start_mom[0] + start_mom[1]*start_mom[1] + start_mom[2]*start_mom[2]); //in GeV/c
 
+                if (mother_id != 0) continue; //skip if not primary particle
+                if (pdg == 2112 || pdg == 22) continue; //skip if "pseudo" particles
 
-                if(distToVtx < MUON_LANTERN_VTX_DISTANCE_CUT && trk_len > PION_MIN_LENGTH_CUT && trk_len < PION_MAX_LENGTH_CUT && larpid_pi > CHARGED_PI_SCORE_CUT && mom > CHARGED_PI_MOM_CUT && isContained){
+                if(distToVtx < MUON_LANTERN_VTX_DISTANCE_CUT && trk_len > PION_MIN_LENGTH_CUT && trk_len < PION_MAX_LENGTH_CUT && (pdg == PI_PLUS || pdg == MUON) && isContained && mom > CHARGED_PI_MOM_CUT){
                     n_cpions_wc++;
                     pion_candidate_idx_wc = j;
                     output_cpi_E_wc = reco_energy;
@@ -2089,45 +2172,13 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
                     wc_charged_pi_true_pdg.push_back(true_pdg);
                 }
 
-                if (larpid_ph > SHOWER_PHOTON_SCORE_CUT){
-                    wc_photon_true_pdg.push_back(true_pdg);
-
-                     if (current_leading_shower_idx == BOGUS_INDEX || current_subleading_shower_idx == BOGUS_INDEX){
-                        if (reco_energy > NEUTRAL_PI_SHR2_ENERGY_CUT){
-                            if (current_leading_shower_idx == BOGUS_INDEX  && reco_energy > NEUTRAL_PI_SHR1_ENERGY_CUT){
-                                current_leading_shower_idx = j;
-                            }
-                            else if (current_subleading_shower_idx == BOGUS_INDEX){
-                                current_subleading_shower_idx = j;
-                            }
-                        }
-                    }  
-                }
-
-                if (current_leading_shower_idx != BOGUS_INDEX && current_subleading_shower_idx != BOGUS_INDEX){
-                    Float_t* start_mom_lead = reco_startMomentum[current_leading_shower_idx];
-                    Float_t E1 = start_mom_lead[3]; //in GeV
-                    Float_t* start_mom_sublead = reco_startMomentum[current_subleading_shower_idx];
-                    Float_t E2 = start_mom_sublead[3]; //in GeV
-                    lead_shower_idx_wc = current_leading_shower_idx;
-                    sublead_shower_idx_wc = current_subleading_shower_idx;
-                    n_npions_wc++;
-                    current_leading_shower_idx = BOGUS_INDEX; //reset for next showers
-                    current_subleading_shower_idx = BOGUS_INDEX;
-                    output_npi_E_wc = E1 + E2;
-                    output_npi_p_wc = std::sqrt(output_npi_E_wc*output_npi_E_wc - PI_ZERO_MASS*PI_ZERO_MASS);
-                }
-
             }
-            //pi0 candidate if only one shower passes selection (to help with efficiency, since pi0 reconstruction is not very efficient and we don't want to lose too many signal events, but still want to apply some selection to help with purity)
-            if (n_npions_wc == 0 && ((current_leading_shower_idx != BOGUS_INDEX && current_subleading_shower_idx == BOGUS_INDEX))){
-                Float_t* start_mom = reco_startMomentum[current_leading_shower_idx];
-                Float_t energy = start_mom[3]; //in GeV
-                if (energy > NEUTRAL_PI_ONESHR_ENERGY_CUT){
-                    n_npions_wc = 1;
-                    output_npi_E_wc = energy;
-                    output_npi_p_wc = std::sqrt(energy*energy - PI_ZERO_MASS*PI_ZERO_MASS);
-                    lead_shower_idx_wc = (current_leading_shower_idx != BOGUS_INDEX) ? current_leading_shower_idx : current_subleading_shower_idx;
+
+            if (kine_pi0_flag == 1){
+                if (kine_pi0_e1 > NEUTRAL_PI_SHR1_ENERGY_CUT && kine_pi0_e2 > NEUTRAL_PI_SHR2_ENERGY_CUT && kine_pi0_mass * 0.001 > NEUTRAL_PI_INVARM_MIN_CUT && kine_pi0_mass * 0.001 < NEUTRAL_PI_INVARM_MAX_CUT && kine_pi0_openangle < SHOWER_OPEN_ANGLE_CUT && kine_pi0_openangle > 0 && kine_pi0_conv1_dist < NEUTRAL_PI_CONV_DIST_CUT_1 && kine_pi0_conv2_dist < NEUTRAL_PI_CONV_DIST_CUT_2){
+                    n_npions_wc++;
+                    output_npi_E_wc = (kine_pi0_e1 + kine_pi0_e2) * 0.001; //convert from MeV to GeV
+                    output_npi_p_wc = std::sqrt(output_npi_E_wc*output_npi_E_wc - PI_ZERO_MASS*PI_ZERO_MASS);
                 }
             }
         }
@@ -2165,18 +2216,17 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
             double p = output_npi_p_wc;
             if (p>0) { //skip unphysical values
 
-                if (signal)             WCCpiMom["Signal"]->Fill(p, weight);
-                else if (unknown)       WCCpiMom["Unknown"]->Fill(p, weight);
-                else if (oofv)          WCCpiMom["OOFV"]->Fill(p, weight);
-                else if (nc1cpi1npi)    WCCpiMom["NC1#pi^{+/-}1#pi^{0}"]->Fill(p, weight);
-                else if (ncother)       WCCpiMom["NCOther"]->Fill(p, weight);
-                else if (ccnue)         WCCpiMom["CC#nu_{e}"]->Fill(p, weight);
-                else if (ccother)       WCCpiMom["CCOther"]->Fill(p, weight);
-                else if (cc2cpi1npi)    WCCpiMom["CC2#pi^{+/-}1#pi^{0}"]->Fill(p, weight);
-                else if (cc1cpi2npi)    WCCpiMom["CC1#pi^{+/-}2#pi^{0}"]->Fill(p, weight);
-                else if (cc1cpi0npi)    WCCpiMom["CC1#pi^{+/-}0#pi^{0}"]->Fill(p, weight);
-                else if (CC0cpi1npi)    WCCpiMom["CC0#pi^{+/-}1#pi^{0}"]->Fill(p, weight);
-                else if (cc0pi)         WCCpiMom["CC0#pi"]->Fill(p, weight);
+                if (signal)             WCNpiMom["Signal"]->Fill(p, weight);
+                else if (unknown)       WCNpiMom["Unknown"]->Fill(p, weight);
+                else if (oofv)          WCNpiMom["OOFV"]->Fill(p, weight);
+                else if (nc1cpi1npi)    WCNpiMom["NC1#pi^{+/-}1#pi^{0}"]->Fill(p, weight);
+                else if (ncother)       WCNpiMom["NCOther"]->Fill(p, weight);
+                else if (ccnue)         WCNpiMom["CC#nu_{e}"]->Fill(p, weight);
+                else if (ccother)       WCNpiMom["CCOther"]->Fill(p, weight);
+                else if (cc2cpi1npi)    WCNpiMom["CC2#pi^{+/-}1#pi^{0}"]->Fill(p, weight);
+                else if (cc1cpi2npi)    WCNpiMom["CC1#pi^{+/-}2#pi^{0}"]->Fill(p, weight);
+                else if (cc1cpi0npi)    WCNpiMom["CC0#pi^{+/-}1#pi^{0}"]->Fill(p, weight);
+                else if (cc0pi)         WCNpiMom["CC0#pi"]->Fill(p, weight);
             }
         }
 
@@ -2184,18 +2234,18 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         if (wc_selected){
             if (nu_e > 0) { //skip unphysical values
 
-                if (signal)             WCCpiMom["Signal"]->Fill(nu_e, weight);
-                else if (unknown)       WCCpiMom["Unknown"]->Fill(nu_e, weight);
-                else if (oofv)          WCCpiMom["OOFV"]->Fill(nu_e, weight);
-                else if (nc1cpi1npi)    WCCpiMom["NC1cpi1npi"]->Fill(nu_e, weight);
-                else if (ncother)       WCCpiMom["NCOther"]->Fill(nu_e, weight);
-                else if (ccnue)         WCCpiMom["CC#nu_{e}"]->Fill(nu_e, weight);
-                else if (ccother)       WCCpiMom["CCOther"]->Fill(nu_e, weight);
-                else if (cc2cpi1npi)    WCCpiMom["CC2#pi^{+/-}1#pi^{0}"]->Fill(nu_e, weight);
-                else if (cc1cpi2npi)    WCCpiMom["CC1#pi^{+/-}2#pi^{0}"]->Fill(nu_e, weight);
-                else if (cc1cpi0npi)    WCCpiMom["CC1#pi^{+/-}0#pi^{0}"]->Fill(nu_e, weight);
-                else if (CC0cpi1npi)    WCCpiMom["CC0#pi^{+/-}1#pi^{0}"]->Fill(nu_e, weight);
-                else if (cc0pi)         WCCpiMom["CC0#pi"]->Fill(nu_e, weight);
+                if (signal)             WCNuE["Signal"]->Fill(nu_e, weight);
+                else if (unknown)       WCNuE["Unknown"]->Fill(nu_e, weight);
+                else if (oofv)          WCNuE["OOFV"]->Fill(nu_e, weight);
+                else if (nc1cpi1npi)    WCNuE["NC1cpi1npi"]->Fill(nu_e, weight);
+                else if (ncother)       WCNuE["NCOther"]->Fill(nu_e, weight);
+                else if (ccnue)         WCNuE["CC#nu_{e}"]->Fill(nu_e, weight);
+                else if (ccother)       WCNuE["CCOther"]->Fill(nu_e, weight);
+                else if (cc2cpi1npi)    WCNuE["CC2#pi^{+/-}1#pi^{0}"]->Fill(nu_e, weight);
+                else if (cc1cpi2npi)    WCNuE["CC1#pi^{+/-}2#pi^{0}"]->Fill(nu_e, weight);
+                else if (cc1cpi0npi)    WCNuE["CC1#pi^{+/-}0#pi^{0}"]->Fill(nu_e, weight);
+                else if (CC0cpi1npi)    WCNuE["CC0#pi^{+/-}1#pi^{0}"]->Fill(nu_e, weight);
+                else if (cc0pi)         WCNuE["CC0#pi"]->Fill(nu_e, weight);
             }
         }
 
