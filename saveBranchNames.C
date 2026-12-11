@@ -9,7 +9,7 @@
 *	Save branch names from TTree into txt file
 *
 *************************/
-void saveBranchNames(const char* inputFileName = "/exp/uboone/data/uboonepro/MCC9.10/wc_processed/BNB/MCC9.10_Run4b_v10_04_07_09_BNB_nu_overlay_surprise_reco2_hist.root", const char* inputDirName = "nuselection", const char* inputTreeName = "NeutrinoSelectionFilter", const char* outputFileName = "MCC9.10_Run4b_v10_04_07_09_BNB_nu_overlay_surprise_reco2_branchNames.txt") {
+void saveBranchNames(const char* inputFileName = "/pnfs/uboone/persistent/users/uboonepro/surprise/retuple/BNB/MCC9.10_Run4b_v10_04_07_20_BNB_nu_overlay_retuple_retuple_hist.root", const char* inputDirName = "wcpselection", const char* inputTreeName = "T_BDTvars", const char* outputFileName = "T_BDTvars_branchNames.txt") {
     
     // open file with TTree
     TFile* inputFile = TFile::Open(inputFileName);
