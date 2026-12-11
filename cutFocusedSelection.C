@@ -64,9 +64,6 @@ void draw_efficiency(const std::vector<double>& efficiencies,
 
     // Put each measurement at the center of its labeled category bin.
     std::vector<double> x(n);
-    for (int i = 0; i < n; ++i) {
-        x[i] = i + 0.5;
-    }
 
     auto* canvas = new TCanvas("canvas", "Efficiency and Purity", 1000, 700);
     canvas->SetLeftMargin(0.12);
@@ -80,7 +77,7 @@ void draw_efficiency(const std::vector<double>& efficiencies,
     frame->SetStats(false);
     frame->SetMinimum(0.0);
     frame->SetMaximum(1.0);
-    frame->GetXaxis()->SetTitle("Cut");
+    frame->GetXaxis()->SetTitle("");
     frame->GetYaxis()->SetTitle("Efficiency / Purity");
     frame->GetYaxis()->SetTitleOffset(1.2);
     frame->GetXaxis()->SetLabelSize(0.03);
@@ -88,8 +85,9 @@ void draw_efficiency(const std::vector<double>& efficiencies,
 
     for (int i = 0; i < n; ++i) {
         frame->GetXaxis()->SetBinLabel(i + 1, cut_names[i].c_str());
+        x[i] = i + 0.5;
     }
-    frame->GetXaxis()->LabelsOption("a+"); // vertical category labels
+    frame->GetXaxis()->LabelsOption("v"); // vertical category labels
     frame->Draw("AXIS");
 
     auto* graph_e = new TGraph(n, x.data(), efficiencies.data());
