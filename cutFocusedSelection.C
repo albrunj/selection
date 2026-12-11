@@ -1327,6 +1327,10 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
         either_selected = false;
         wc_selected = false;
 
+        presel_pand = false;
+        presel_lant = false;
+        presel_wc = false;
+
         unknown = false;
         oofv = false;
         nc1cpi1npi = false;
@@ -2651,6 +2655,7 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
                                                 static_cast<double>(pipm_pand_tp) / (pipm_pand_tp + pipm_pand_fp), static_cast<double>(pipm_contained_pand_tp) / (pipm_contained_pand_tp + pipm_contained_pand_fp),
                                                 static_cast<double>(pipm_energy_pand_tp) / (pipm_energy_pand_tp + pipm_energy_pand_fp), static_cast<double>(pipm_track_pand_tp) / (pipm_track_pand_tp + pipm_track_pand_fp),
                                                 static_cast<double>(pipm_one_pand_tp) / (pipm_one_pand_tp + pipm_one_pand_fp), static_cast<double>(pi0_pand_tp) / (pi0_pand_tp + pi0_pand_fp)};
+
 
     //calculate efficiency and purity for lantern selection
     std::vector<std::string> lantern_cuts = {"Fiducial", "#nu_{#mu} CC", "2 MIP", "#mu Candidate", "E_{mu} Cut",
