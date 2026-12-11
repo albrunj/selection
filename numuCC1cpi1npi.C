@@ -566,8 +566,8 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
     std::vector<Float_t>* true_py = nullptr;
     std::vector<Float_t>* true_pz = nullptr;
 
-    Float_t weightSpline;
-    Float_t weightTune;
+    Float_t weightSpline_Tune = 1.0;
+    Float_t hA2025reweight = 1.0;
 
     //reco neutrino/general
     Int_t nslice = 0;
@@ -697,19 +697,19 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
     //wirecell variables
 
     //pot
-    TTree* potTree = dynamic_cast<TTree*>(inputFile->Get("wcpselection/T_pot"));
+    TTree* potTree = dynamic_cast<TTree*>(inputFile->Get("nuselection/SubRun"));
     if (!potTree) {
-        std::cerr << "Could not find wcpselection/T_pot" << std::endl;
+        std::cerr << "Could not find nuselection/SubRun" << std::endl;
         return;
     }
 
-    Double_t pot_tor875good = 0.0;
-    potTree->SetBranchAddress("pot_tor875good", &pot_tor875good);
+    Double_t potEvent = 0.0;
+    potTree->SetBranchAddress("pot", &potEvent);
 
     double pot = 0.0;
     for (Long64_t i = 0; i < potTree->GetEntries(); ++i) {
         potTree->GetEntry(i);
-        pot += pot_tor875good;
+        pot += potEvent;
     }
 
     //gen kinematics; T_Eval
@@ -735,7 +735,6 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
     //bdt vars
     Float_t bdt_numu_score = 0;
-    Float_t match_FC = 0;
     Float_t numu_cc_flag = 0;
 
     //spacepoints
@@ -780,6 +779,9 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
     inputTree->SetBranchAddress("mc_px", &true_px);
     inputTree->SetBranchAddress("mc_py", &true_py);
     inputTree->SetBranchAddress("mc_pz", &true_pz);
+
+    inputTree->SetBranchAddress("weightSplineTimesTune", &weightSpline_Tune);
+    inputTree->SetBranchAddress("hA2025reweight", &hA2025reweight);
 
     inputTree->SetBranchAddress("nslice", &nslice);
     inputTree->SetBranchAddress("slpdg", &slpdg);
@@ -940,7 +942,6 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
     //bdt vars
     wirecellTree6->SetBranchAddress("numu_score", &bdt_numu_score);
-    wirecellTree6->SetBranchAddress("match_isFC", &match_FC);
     wirecellTree6->SetBranchAddress("numu_cc_flag", &numu_cc_flag);
 
     //create output tree
@@ -1089,104 +1090,104 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
     bool is_mec = false;
     bool is_other_mode = false;
 
-    Int_t n_signal = 0;
-    Int_t n_pand_selected = 0;
-    Int_t n_lant_selected = 0;
-    Int_t n_wc_selected = 0;
-    Int_t either_selected_count = 0;
-    Int_t hybrid_selected_count = 0;
+    double n_signal = 0;
+    double n_pand_selected = 0;
+    double n_lant_selected = 0;
+    double n_wc_selected = 0;
+    double either_selected_count = 0;
+    double hybrid_selected_count = 0;
 
-    Int_t true_pand_positives = 0;
-    Int_t false_pand_positives = 0;
-    Int_t false_pand_negatives = 0;
-    Int_t true_lant_positives = 0;
-    Int_t false_lant_positives = 0;
-    Int_t false_lant_negatives = 0;
-    Int_t true_wc_positives = 0;
-    Int_t false_wc_positives = 0;
-    Int_t false_wc_negatives = 0;
-    Int_t true_either_positives = 0;
-    Int_t false_either_positives = 0;
-    Int_t false_either_negatives = 0;
-    Int_t true_hybrid_positives = 0;
-    Int_t false_hybrid_positives = 0;
-    Int_t false_hybrid_negatives = 0;
+    double true_pand_positives = 0;
+    double false_pand_positives = 0;
+    double false_pand_negatives = 0;
+    double true_lant_positives = 0;
+    double false_lant_positives = 0;
+    double false_lant_negatives = 0;
+    double true_wc_positives = 0;
+    double false_wc_positives = 0;
+    double false_wc_negatives = 0;
+    double true_either_positives = 0;
+    double false_either_positives = 0;
+    double false_either_negatives = 0;
+    double true_hybrid_positives = 0;
+    double false_hybrid_positives = 0;
+    double false_hybrid_negatives = 0;
 
-    Int_t presel_pand_tp = 0;
-    Int_t presel_pand_fp = 0;
-    Int_t presel_pand_fn = 0;
-    Int_t presel_lant_tp = 0;
-    Int_t presel_lant_fp = 0;
-    Int_t presel_lant_fn = 0;
-    Int_t either_presel_tp = 0;
-    Int_t either_presel_fp = 0;
-    Int_t either_presel_fn = 0;
-    Int_t hybrid_presel_tp = 0;
-    Int_t hybrid_presel_fp = 0;
-    Int_t hybrid_presel_fn = 0;
-    Int_t wc_presel_tp = 0;
-    Int_t wc_presel_fp = 0;
-    Int_t wc_presel_fn = 0;
+    double presel_pand_tp = 0;
+    double presel_pand_fp = 0;
+    double presel_pand_fn = 0;
+    double presel_lant_tp = 0;
+    double presel_lant_fp = 0;
+    double presel_lant_fn = 0;
+    double either_presel_tp = 0;
+    double either_presel_fp = 0;
+    double either_presel_fn = 0;
+    double hybrid_presel_tp = 0;
+    double hybrid_presel_fp = 0;
+    double hybrid_presel_fn = 0;
+    double wc_presel_tp = 0;
+    double wc_presel_fp = 0;
+    double wc_presel_fn = 0;
 
-    Int_t n_lant_pand_presel = 0;
-    Int_t n_all_presel = 0;
-    Int_t n_lant_presel = 0;
-    Int_t n_pand_presel = 0;
-    Int_t n_either_presel = 0;
-    Int_t n_hybrid_presel = 0;
-    Int_t n_wc_presel = 0;
+    double n_lant_pand_presel = 0;
+    double n_all_presel = 0;
+    double n_lant_presel = 0;
+    double n_pand_presel = 0;
+    double n_either_presel = 0;
+    double n_hybrid_presel = 0;
+    double n_wc_presel = 0;
 
-    Int_t cpion_pand_tp = 0;
-    Int_t cpion_pand_fp = 0;
-    Int_t cpion_pand_fn = 0;
-    Int_t cpion_lant_tp = 0;
-    Int_t cpion_lant_fp = 0;
-    Int_t cpion_lant_fn = 0;
-    Int_t cpion_either_tp = 0;
-    Int_t cpion_either_fp = 0;
-    Int_t cpion_either_fn = 0;
-    Int_t cpion_hybrid_tp = 0;
-    Int_t cpion_hybrid_fp = 0;
-    Int_t cpion_hybrid_fn = 0;
-    Int_t cpion_wc_tp = 0;
-    Int_t cpion_wc_fp = 0;
-    Int_t cpion_wc_fn = 0;
+    double cpion_pand_tp = 0;
+    double cpion_pand_fp = 0;
+    double cpion_pand_fn = 0;
+    double cpion_lant_tp = 0;
+    double cpion_lant_fp = 0;
+    double cpion_lant_fn = 0;
+    double cpion_either_tp = 0;
+    double cpion_either_fp = 0;
+    double cpion_either_fn = 0;
+    double cpion_hybrid_tp = 0;
+    double cpion_hybrid_fp = 0;
+    double cpion_hybrid_fn = 0;
+    double cpion_wc_tp = 0;
+    double cpion_wc_fp = 0;
+    double cpion_wc_fn = 0;
 
-    Int_t npion_pand_tp = 0;
-    Int_t npion_pand_fp = 0;
-    Int_t npion_pand_fn = 0;
-    Int_t npion_lant_tp = 0;
-    Int_t npion_lant_fp = 0;
-    Int_t npion_lant_fn = 0;
-    Int_t npion_either_tp = 0;
-    Int_t npion_either_fp = 0;
-    Int_t npion_either_fn = 0;
-    Int_t npion_hybrid_tp = 0;
-    Int_t npion_hybrid_fp = 0;
-    Int_t npion_hybrid_fn = 0;
-    Int_t npion_wc_tp = 0;
-    Int_t npion_wc_fp = 0;
-    Int_t npion_wc_fn = 0;
+    double npion_pand_tp = 0;
+    double npion_pand_fp = 0;
+    double npion_pand_fn = 0;
+    double npion_lant_tp = 0;
+    double npion_lant_fp = 0;
+    double npion_lant_fn = 0;
+    double npion_either_tp = 0;
+    double npion_either_fp = 0;
+    double npion_either_fn = 0;
+    double npion_hybrid_tp = 0;
+    double npion_hybrid_fp = 0;
+    double npion_hybrid_fn = 0;
+    double npion_wc_tp = 0;
+    double npion_wc_fp = 0;
+    double npion_wc_fn = 0;
 
     //parameters for pid purity and efficiency calculation
-    int n_true_muons = 0;
-    int n_true_cpis = 0;
-    int n_true_npis = 0;
-    int n_true_muons_pand = 0;
-    int n_true_cpis_pand = 0;
-    int n_true_npis_pand = 0;
-    int n_true_muons_lant = 0;
-    int n_true_cpis_lant = 0;
-    int n_true_npis_lant = 0;
-    int n_true_muons_either = 0;
-    int n_true_cpis_either = 0;
-    int n_true_npis_either = 0;
-    int n_true_muons_hybrid = 0;
-    int n_true_cpis_hybrid = 0;
-    int n_true_npis_hybrid = 0;
-    int n_true_muons_wc = 0;
-    int n_true_cpis_wc = 0;
-    int n_true_npis_wc = 0;
+    double n_true_muons = 0;
+    double n_true_cpis = 0;
+    double n_true_npis = 0;
+    double n_true_muons_pand = 0;
+    double n_true_cpis_pand = 0;
+    double n_true_npis_pand = 0;
+    double n_true_muons_lant = 0;
+    double n_true_cpis_lant = 0;
+    double n_true_npis_lant = 0;
+    double n_true_muons_either = 0;
+    double n_true_cpis_either = 0;
+    double n_true_npis_either = 0;
+    double n_true_muons_hybrid = 0;
+    double n_true_cpis_hybrid = 0;
+    double n_true_npis_hybrid = 0;
+    double n_true_muons_wc = 0;
+    double n_true_cpis_wc = 0;
+    double n_true_npis_wc = 0;
 
     //create histograms
     
@@ -1220,7 +1221,7 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         wirecellTree4->GetEntry(iEntry);
         wirecellTree6->GetEntry(iEntry);
 
-        Float_t weight = weightSpline * weightTune;
+        Float_t weight = weightSpline_Tune * hA2025reweight;
         if (!(std::isfinite(weight) && weight >= 0. && weight <= 30.)) weight = 1.0; //check for unphysical weight values and set to 1 if found
 
         // Reset signal and selected flags for each event
@@ -1312,20 +1313,20 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
         if (numu_cc && in_fv && muon_mom_above_threshold){
             true_muon = true;
-            n_true_muons++;
+            n_true_muons+=weight;
         } 
         if (numu_cc && in_fv && n_pi_plus == 1 && cPi_above_threshold) {
             true_cpi = true;
-            n_true_cpis++;
+            n_true_cpis+=weight;
         }
         if (numu_cc && in_fv && n_pi_zero == 1 && nPi_above_threshold) {
             true_npi = true;
-            n_true_npis++;
+            n_true_npis+=weight;
         }
 
         if (numu_cc && in_fv && n_pi_plus == 1 && n_pi_zero == 1 && muon_mom_above_threshold && cPi_above_threshold && nPi_above_threshold && n_muons == 1) {
             signal = true;
-            n_signal++;
+            n_signal+=weight;
             output_signal = 1;
             output_nuE = nu_e;
             if(interaction==RES){
@@ -1491,10 +1492,10 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
             muon_candidate_idx_pand = muon_candidate_indices_pand[0];
         }
 
-        bool presel_pand = (nslice == 1 && topological_score > TOPO_SCORE_CUT && cosmic_impact_parameter > COSMIC_IP_CUT && in_fv_reco_pand && contained_fraction > CONTAINED_FRAC && muon_candidate_idx_pand != BOGUS_INDEX);
+        bool presel_pand = (nslice == 1 && topological_score > TOPO_SCORE_CUT && cosmic_impact_parameter > COSMIC_IP_CUT && in_fv_reco_pand && contained_fraction > CONTAINED_FRAC && muon_candidate_idx_pand != BOGUS_INDEX && n_mips_pand == 2);
 
         if (presel_pand) {
-            n_pand_presel++;
+            n_pand_presel+=weight;
             for(size_t i = 0; i < nReconstructedParticles; ++i){
                 Int_t gen = generation->at(i);
                 Int_t true_pdg = std::abs(backtracked_pdg->at(i));
@@ -1630,13 +1631,13 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         }
         
         // Apply final selection:
-        if (presel_pand && n_cpions_pand == 1 && n_npions_pand == 1 && n_mips_pand == 2){//require exactly 2 mip tracks 
+        if (n_cpions_pand == 1 && n_npions_pand == 1){
             pand_selected = true;
-            n_pand_selected++;
+            n_pand_selected+=weight;
             output_pand_selected = 1;
-            if (true_muon) n_true_muons_pand++;
-            if (true_cpi) n_true_cpis_pand++;
-            if (true_npi) n_true_npis_pand++;
+            if (true_muon) n_true_muons_pand+=weight;
+            if (true_cpi) n_true_cpis_pand+=weight;
+            if (true_npi) n_true_npis_pand+=weight;
         }
 
         //create histograms for stacked plot
@@ -1702,43 +1703,43 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
         //Store results for efficiency and purity calculations
         if (signal && pand_selected) {
-            true_pand_positives++;
+            true_pand_positives+=weight;
         }
         else if (!signal && pand_selected) {
-            false_pand_positives++;
+            false_pand_positives+=weight;
         }
         else if (signal && !pand_selected) {
-            false_pand_negatives++;
+            false_pand_negatives+=weight;
         }
 
         if (presel_pand && signal) {
-            presel_pand_tp++;
+            presel_pand_tp+=weight;
         }
         else if (presel_pand && !signal) {
-            presel_pand_fp++;
+            presel_pand_fp+=weight;
         }
         else if (!presel_pand && signal) {
-            presel_pand_fn++;
+            presel_pand_fn+=weight;
         }
 
         if(n_cpions_pand == 1 && signal){
-            cpion_pand_tp++;
+            cpion_pand_tp+=weight;
         }
         else if(n_cpions_pand == 1 && !signal){
-            cpion_pand_fp++;
+            cpion_pand_fp+=weight;
         }
         else if(n_cpions_pand != 1 && signal){
-            cpion_pand_fn++;
+            cpion_pand_fn+=weight;
         }
 
         if(n_npions_pand == 1 && signal){
-            npion_pand_tp++;
+            npion_pand_tp+=weight;
         }
         else if(n_npions_pand == 1 && !signal){
-            npion_pand_fp++;
+            npion_pand_fp+=weight;
         }
         else if(n_npions_pand != 1 && signal){
-            npion_pand_fn++;
+            npion_pand_fn+=weight;
         }
 
         //selection based on lantern
@@ -1822,11 +1823,11 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         }
 
         //preselection
-        bool presel_lant = (foundVertex==1 && vtx_score > VERTEX_SCORE_CUT && vtxIsFiducial==1 && lant_in_fv && vtxFracHitsOnCosmic < COSMIC_FRAC_CUT && muon_candidate_idx_lant != BOGUS_INDEX && n_contained_tracks >= 1); 
+        bool presel_lant = (foundVertex==1 && vtx_score > VERTEX_SCORE_CUT && vtxIsFiducial==1 && lant_in_fv && vtxFracHitsOnCosmic < COSMIC_FRAC_CUT && muon_candidate_idx_lant != BOGUS_INDEX && n_contained_tracks >= 1 && n_mips_lant == 2); 
 
 
         if (presel_lant){
-            n_lant_presel++;
+            n_lant_presel+=weight;
             //charged pion candidates
             for (size_t j = 0; j < nTracks; ++j){
                 bool isSecondary = lantern_trk_secondary[j];
@@ -1929,13 +1930,13 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         }
 
         // Apply final selection: exactly 1 muon, 1 charged pion, and 1 neutral pion
-        if (presel_lant && n_cpions_lant == 1 && n_npions_lant == 1 && n_mips_lant == 2){
+        if (n_cpions_lant == 1 && n_npions_lant == 1){
             lant_selected = true;
-            n_lant_selected++;
+            n_lant_selected+=weight;
             output_lant_selected = 1;
-            if (true_muon) n_true_muons_lant++;
-            if (true_cpi) n_true_cpis_lant++;
-            if (true_npi) n_true_npis_lant++;
+            if (true_muon) n_true_muons_lant+=weight;
+            if (true_cpi) n_true_cpis_lant+=weight;
+            if (true_npi) n_true_npis_lant+=weight;
         }
 
         if (lant_selected) {
@@ -1997,48 +1998,48 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
         //Store results for efficiency and purity calculations
         if (signal && lant_selected) {
-            true_lant_positives++;
+            true_lant_positives+=weight;
         }
         else if (!signal && lant_selected) {
-            false_lant_positives++;
+            false_lant_positives+=weight;
         }
         else if (signal && !lant_selected) {
-            false_lant_negatives++;
+            false_lant_negatives+=weight;
         }
 
         if (presel_lant && signal) {
-            presel_lant_tp++;
+            presel_lant_tp+=weight;
         }
         else if (presel_lant && !signal) {
-            presel_lant_fp++;
+            presel_lant_fp+=weight;
         }
         else if (!presel_lant && signal) {
-            presel_lant_fn++;
+            presel_lant_fn+=weight;
         }
 
         if(n_cpions_lant == 1 && signal){
-            cpion_lant_tp++;
+            cpion_lant_tp+=weight;
         }
         else if(n_cpions_lant == 1 && !signal){
-            cpion_lant_fp++;
+            cpion_lant_fp+=weight;
         }
         else if(n_cpions_lant != 1 && signal){
-            cpion_lant_fn++;
+            cpion_lant_fn+=weight;
         }
 
         if(n_npions_lant == 1 && signal){
-            npion_lant_tp++;
+            npion_lant_tp+=weight;
         }
         else if(n_npions_lant == 1 && !signal){
-            npion_lant_fp++;
+            npion_lant_fp+=weight;
         }
         else if(n_npions_lant != 1 && signal){
-            npion_lant_fn++;
+            npion_lant_fn+=weight;
         }
 
         //check how many events pass both preselection
         if (presel_pand && presel_lant){
-            n_lant_pand_presel++;
+            n_lant_pand_presel+=weight;
         }
 
         
@@ -2132,13 +2133,13 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         }
 
         //presel_wc = (in_fv_wc && muon_candidate_idx_wc != BOGUS_INDEX && gen_nu && n_cont_wc >= 1); 
-        presel_wc = (in_fv_wc && muon_candidate_idx_wc != BOGUS_INDEX && other_presel && n_cont_wc >= 1); 
+        presel_wc = (in_fv_wc && muon_candidate_idx_wc != BOGUS_INDEX && other_presel && n_cont_wc >= 1 && n_mips_lant == 2); 
        
         //pion candidate selection if passes preselection
         if (presel_wc){
             Int_t current_leading_shower_idx = BOGUS_INDEX;
             Int_t current_subleading_shower_idx = BOGUS_INDEX;
-            n_wc_presel++;
+            n_wc_presel+=weight;
             for (size_t j = 0; j < n_particles_wc; ++j){
                 if (j == muon_candidate_idx_wc) continue; //skip if selected muon candidate
 
@@ -2184,13 +2185,13 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         }
 
         //wirecell final selection: exactly 1 muon, 1 charged pion, and 1 neutral pion
-        if (presel_wc && n_cpions_wc == 1 && n_npions_wc == 1 && n_mips_wc == 2){
+        if (n_cpions_wc == 1 && n_npions_wc == 1){
             wc_selected = true;
-            n_wc_selected++;
+            n_wc_selected+=weight;
             output_wc_selected = 1;
-            if (true_muon) n_true_muons_wc++;
-            if (true_cpi) n_true_cpis_wc++;
-            if (true_npi) n_true_npis_wc++;
+            if (true_muon) n_true_muons_wc+=weight;
+            if (true_cpi) n_true_cpis_wc+=weight;
+            if (true_npi) n_true_npis_wc+=weight;
         }
 
         if (wc_selected) {
@@ -2251,59 +2252,59 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
         //Store results for efficiency and purity calculations
         if (signal && wc_selected) {
-            true_wc_positives++;
+            true_wc_positives+=weight;
         }
         else if (!signal && wc_selected) {
-            false_wc_positives++;
+            false_wc_positives+=weight;
         }
         else if (signal && !wc_selected) {
-            false_wc_negatives++;
+            false_wc_negatives+=weight;
         }
 
         if (presel_wc && signal) {
-            wc_presel_tp++;
+            wc_presel_tp+=weight;
         }
         else if (presel_wc && !signal) {
-            wc_presel_fp++;
+            wc_presel_fp+=weight;
         }
         else if (!presel_wc && signal) {
-            wc_presel_fn++;
+            wc_presel_fn+=weight;
         }
 
         if(n_cpions_wc == 1 && signal){
-            cpion_wc_tp++;
+            cpion_wc_tp+=weight;
         }
         else if(n_cpions_wc == 1 && !signal){
-            cpion_wc_fp++;
+            cpion_wc_fp+=weight;
         }
         else if(n_cpions_wc != 1 && signal){
-            cpion_wc_fn++;
+            cpion_wc_fn+=weight;
         }
 
         if(n_npions_wc == 1 && signal){
-            npion_wc_tp++;
+            npion_wc_tp+=weight;
         }
         else if(n_npions_wc == 1 && !signal){
-            npion_wc_fp++;
+            npion_wc_fp+=weight;
         }
         else if(n_npions_wc != 1 && signal){
-            npion_wc_fn++;
+            npion_wc_fn+=weight;
         }
 
         //check how many events pass all preselection
         if (presel_pand && presel_lant && presel_wc){
-            n_all_presel++;
+            n_all_presel+=weight;
         }
 
 
         //final selection based on either Pandora, Lantern or WC
         if (lant_selected || pand_selected || wc_selected){
             either_selected = true;
-            either_selected_count++;
+            either_selected_count+=weight;
             output_either_selected = 1;
-            if (true_muon) n_true_muons_either++;
-            if (true_cpi) n_true_cpis_either++;
-            if (true_npi) n_true_npis_either++;
+            if (true_muon) n_true_muons_either+=weight;
+            if (true_cpi) n_true_cpis_either+=weight;
+            if (true_npi) n_true_npis_either+=weight;
         }
 
         //fill NuE histogram for either selected events
@@ -2331,7 +2332,7 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
         if(presel_pand || presel_lant || presel_wc){
             either_presel = true;
-            n_either_presel++;
+            n_either_presel+=weight;
         }
 
         if (n_cpions_pand==1||n_cpions_lant==1||n_cpions_wc==1){
@@ -2344,43 +2345,43 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
 
         //efficiency and purity for or selection
         if(signal && either_selected){
-            true_either_positives++;
+            true_either_positives+=weight;
         }
         else if(!signal && either_selected){
-            false_either_positives++;
+            false_either_positives+=weight;
         }
         else if(signal && !either_selected){
-            false_either_negatives++;
+            false_either_negatives+=weight;
         }
 
         if(signal && either_presel){
-            either_presel_tp++;
+            either_presel_tp+=weight;
         }
         else if(!signal && either_presel){
-            either_presel_fp++;
+            either_presel_fp+=weight;
         }
         else if(signal && !either_presel){
-            either_presel_fn++;
+            either_presel_fn+=weight;
         }
 
         if (either_cpion && signal){
-            cpion_either_tp++;
+            cpion_either_tp+=weight;
         }
         else if(either_cpion && !signal){
-            cpion_either_fp++;
+            cpion_either_fp+=weight;
         }
         else if(!either_cpion && signal){
-            cpion_either_fn++;
+            cpion_either_fn+=weight;
         }
 
         if(either_npion && signal){
-            npion_either_tp++;
+            npion_either_tp+=weight;
         }
         else if(either_npion && !signal){
-            npion_either_fp++;
+            npion_either_fp+=weight;
         }
         else if(!either_npion && signal){
-            npion_either_fn++;
+            npion_either_fn+=weight;
         }
 
         //reset flags for hybrid selection
@@ -2404,49 +2405,49 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         //selection where neutral pion selection with pandora and charged pion with lantern
         if (hybrid_cpion && hybrid_npion){
             hybrid_selected = true;
-            hybrid_selected_count++;
-            if (true_muon) n_true_muons_hybrid++;
-            if (true_cpi) n_true_cpis_hybrid++;
-            if (true_npi) n_true_npis_hybrid++;
+            hybrid_selected_count+=weight;
+            if (true_muon) n_true_muons_hybrid+=weight;
+            if (true_cpi) n_true_cpis_hybrid+=weight;
+            if (true_npi) n_true_npis_hybrid+=weight;
         }
         if (hybrid_selected && signal){
-            true_hybrid_positives++;
+            true_hybrid_positives+=weight;
         }
         else if (hybrid_selected && !signal){
-            false_hybrid_positives++;
+            false_hybrid_positives+=weight;
         }
         else if (!hybrid_selected && signal){
-            false_hybrid_negatives++;
+            false_hybrid_negatives+=weight;
         }
 
         if (hybrid_presel && signal){
-            hybrid_presel_tp++;
+            hybrid_presel_tp+=weight;
         }
         else if (hybrid_presel && !signal){
-            hybrid_presel_fp++;
+            hybrid_presel_fp+=weight;
         }
         else if (!hybrid_presel && signal){
-            hybrid_presel_fn++;
+            hybrid_presel_fn+=weight;
         }
 
         if (hybrid_cpion && signal){
-            cpion_hybrid_tp++;
+            cpion_hybrid_tp+=weight;
         }
         else if(hybrid_cpion && !signal){
-            cpion_hybrid_fp++;
+            cpion_hybrid_fp+=weight;
         }
         else if(!hybrid_cpion && signal){
-            cpion_hybrid_fn++;
+            cpion_hybrid_fn+=weight;
         }
 
         if (hybrid_npion && signal){
-            npion_hybrid_tp++;
+            npion_hybrid_tp+=weight;
         }
         else if(hybrid_npion && !signal){
-            npion_hybrid_fp++;
+            npion_hybrid_fp+=weight;
         }
         else if(!hybrid_npion && signal){
-            npion_hybrid_fn++;
+            npion_hybrid_fn+=weight;
         }
 
         //fill NuE histogram for hybrid selected events

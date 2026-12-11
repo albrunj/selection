@@ -40,68 +40,84 @@
 #include "THStack.h"
 
 
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "TCanvas.h"
+#include "TGraph.h"
+#include "TH1D.h"
+#include "TLegend.h"
+
 void draw_efficiency(const std::vector<double>& efficiencies,
                      const std::vector<double>& purities,
                      const std::vector<std::string>& cut_names,
                      const char* title,
-                     const char* outputFileName) {
-
-    const auto n = cut_names.size();
-    if (n == 0 || efficiencies.size() != n || purities.size() != n) {
-        throw std::invalid_argument("efficiencies, purities, and cut_names must have equal, nonzero sizes");
+                     const char* outputFileName)
+{
+    const int n = static_cast<int>(cut_names.size());
+    if (n == 0 || efficiencies.size() != cut_names.size() ||
+        purities.size() != cut_names.size()) {
+        throw std::invalid_argument(
+            "efficiencies, purities, and cut_names must have equal, nonzero sizes");
     }
 
+    // Put each measurement at the center of its labeled category bin.
     std::vector<double> x(n);
-    for (size_t i = 0; i < n; ++i) x[i] = i + 1;
-
-    TCanvas* canvas = new TCanvas("canvas", "Efficiency vs Purity", 1100, 700);
-    canvas->SetRightMargin(0.30);
-    canvas->SetBottomMargin(0.25);
-
-    TGraph* graph_e = new TGraph(n, x.data(), efficiencies.data());
-    graph_e->SetTitle(title);
-    graph_e->SetMarkerStyle(21);
-    graph_e->SetMarkerColor(kBlue);
-    graph_e->SetLineColor(kBlue);
-    graph_e->SetLineWidth(2);
-    graph_e->Draw("APL");
-
-    graph_e->GetYaxis()->SetTitle("Efficiency / Purity");
-    graph_e->GetYaxis()->SetRangeUser(0.0, 1.0);
-    graph_e->GetXaxis()->SetTitle("Cut");
-    graph_e->GetXaxis()->SetLimits(0.0, n +1.0);
-    graph_e->GetXaxis()->SetNdivisions(n+1, false);
-    graph_e->GetXaxis()->SetLimits(0.5, n + 0.5);
-    graph_e->GetXaxis()->SetTitleOffset(3.0);
-    graph_e->GetXaxis()->SetLabelSize(0.016);
-    graph_e->GetXaxis()->SetLabelOffset(0.01);
-
-    graph_e->GetXaxis()->ChangeLabel(1, 65, 0.016, -1, -1, -1, "");
-    for (size_t i = 0; i < n; ++i) {
-        graph_e->GetXaxis()->ChangeLabel(i + 2, 65, 0.016, -1, -1, -1,
-                                         cut_names[i].c_str());
+    for (int i = 0; i < n; ++i) {
+        x[i] = i + 0.5;
     }
-    graph_e->GetXaxis()->ChangeLabel(n+2, 65, 0.016, -1, -1, -1, "");
 
+    auto* canvas = new TCanvas("canvas", "Efficiency and Purity", 1000, 700);
+    canvas->SetLeftMargin(0.12);
+    canvas->SetRightMargin(0.18);  // reserve space for the legend
+    canvas->SetBottomMargin(0.25); // room for rotated cut names
+    canvas->SetTopMargin(0.10);
 
-    TGraph* graph_p = new TGraph(n, x.data(), purities.data());
+    // The histogram supplies categorical x-axis bins and labels.
+    auto* frame = new TH1D("frame", title, n, 0, n);
+    frame->SetDirectory(nullptr);
+    frame->SetStats(false);
+    frame->SetMinimum(0.0);
+    frame->SetMaximum(1.0);
+    frame->GetXaxis()->SetTitle("Cut");
+    frame->GetYaxis()->SetTitle("Efficiency / Purity");
+    frame->GetYaxis()->SetTitleOffset(1.2);
+    frame->GetXaxis()->SetLabelSize(0.03);
+    frame->GetXaxis()->SetLabelOffset(0.015);
+
+    for (int i = 0; i < n; ++i) {
+        frame->GetXaxis()->SetBinLabel(i + 1, cut_names[i].c_str());
+    }
+    frame->GetXaxis()->LabelsOption("a+"); // vertical category labels
+    frame->Draw("AXIS");
+
+    auto* graph_e = new TGraph(n, x.data(), efficiencies.data());
+    graph_e->SetMarkerStyle(21);
+    graph_e->SetMarkerSize(1.0);
+    graph_e->SetLineWidth(2);
+    graph_e->SetLineColor(kBlue);
+    graph_e->SetMarkerColor(kBlue);
+    graph_e->Draw("LP SAME");
+
+    auto* graph_p = new TGraph(n, x.data(), purities.data());
     graph_p->SetMarkerStyle(22);
-    graph_p->SetMarkerColor(kRed);
-    graph_p->SetLineColor(kRed);
+    graph_p->SetMarkerSize(1.0);
     graph_p->SetLineWidth(2);
-    graph_p->Draw("PL same");
+    graph_p->SetLineColor(kRed);
+    graph_p->SetMarkerColor(kRed);
+    graph_p->Draw("LP SAME");
 
-    TLegend* legend = new TLegend(0.79, 0.68, 0.98, 0.84);
-    legend->SetBorderSize(0);
-    legend->SetTextSize(0.022);
-    legend->SetEntrySeparation(0.15);
+    auto* legend = new TLegend(0.85, 0.78, 0.98, 0.88);
+    legend->SetTextSize(0.025);
+    legend->SetEntrySeparation(0.2);
     legend->SetMargin(0.25);
+    legend->SetBorderSize(0);
     legend->AddEntry(graph_e, "Efficiency", "lp");
     legend->AddEntry(graph_p, "Purity", "lp");
     legend->Draw();
 
     canvas->SaveAs(outputFileName);
-    delete canvas; // Canvas owns drawn objects in ROOT.
 }
 
 TH2D* create_pid_matrix(TString name, TString title){
@@ -1243,24 +1259,24 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
 
 
     //parameters for pid purity and efficiency calculation
-    int n_true_muons = 0;
-    int n_true_cpis = 0;
-    int n_true_npis = 0;
-    int n_true_muons_pand = 0;
-    int n_true_cpis_pand = 0;
-    int n_true_npis_pand = 0;
-    int n_true_muons_lant = 0;
-    int n_true_cpis_lant = 0;
-    int n_true_npis_lant = 0;
-    int n_true_muons_either = 0;
-    int n_true_cpis_either = 0;
-    int n_true_npis_either = 0;
-    int n_true_muons_hybrid = 0;
-    int n_true_cpis_hybrid = 0;
-    int n_true_npis_hybrid = 0;
-    int n_true_muons_wc = 0;
-    int n_true_cpis_wc = 0;
-    int n_true_npis_wc = 0;
+    double n_true_muons = 0;
+    double n_true_cpis = 0;
+    double n_true_npis = 0;
+    double n_true_muons_pand = 0;
+    double n_true_cpis_pand = 0;
+    double n_true_npis_pand = 0;
+    double n_true_muons_lant = 0;
+    double n_true_cpis_lant = 0;
+    double n_true_npis_lant = 0;
+    double n_true_muons_either = 0;
+    double n_true_cpis_either = 0;
+    double n_true_npis_either = 0;
+    double n_true_muons_hybrid = 0;
+    double n_true_cpis_hybrid = 0;
+    double n_true_npis_hybrid = 0;
+    double n_true_muons_wc = 0;
+    double n_true_cpis_wc = 0;
+    double n_true_npis_wc = 0;
 
 
     //create histograms
@@ -1395,15 +1411,15 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
 
         if (numu_cc && in_fv && muon_mom_above_threshold){
             true_muon = true;
-            n_true_muons++;
+            n_true_muons+=weight;
         } 
         if (numu_cc && in_fv && n_pi_plus == 1 && cPi_above_threshold) {
             true_cpi = true;
-            n_true_cpis++;
+            n_true_cpis+=weight;
         }
         if (numu_cc && in_fv && n_pi_zero == 1 && nPi_above_threshold) {
             true_npi = true;
-            n_true_npis++;
+            n_true_npis+=weight;
         }
 
         if (numu_cc && in_fv && n_pi_plus == 1 && n_pi_zero == 1 && muon_mom_above_threshold && cPi_above_threshold && nPi_above_threshold && n_muons == 1) {
@@ -2764,23 +2780,23 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
     draw_efficiency(wirecell_efficiencies, wirecell_purities, wirecell_cuts, "Wirecell Efficiency and Purity", "outputs/wirecell_efficiency_purity.png");
 
     //draw stacked histogram
-    draw_stacked_hist(pandCpiMom, "Pandora Selected Events", "Reconstructed Pi+/- Momentum [GeV/c]", "outputs/pandora_cpi.png");
-    draw_stacked_hist(lantCpiMom, "LANTERN Selected Events", "Reconstructed Pi+/- Momentum [GeV/c]", "outputs/lantern_cpi.png");
-    draw_stacked_hist(WCCpiMom, "Wire-Cell Selected Events", "Recounstructed Pi+/- Momentum [GeV/c]", "outputs/wirecell_cpi.png");
-    draw_stacked_hist(pandNpiMom, "Pandora Selected Events", "Reconstructed Pi0 Momentum [GeV/c]", "outputs/pandora_npi.png");
-    draw_stacked_hist(lantNpiMom, "LANTERN Selected Events", "Reconstructed Pi0 Momentum [GeV/c]", "outputs/lantern_npi.png");
-    draw_stacked_hist(WCNpiMom, "Wire-Cell Selected Events", "Reconstructed Pi0 Momentum [GeV/c]", "outputs/wirecell_npi.png");
-    draw_stacked_hist(pandNuE, "Pandora Selected Events", "Neutrino Energy [GeV]", "outputs/pandora_nuE.png");
-    draw_stacked_hist(lantNuE, "LANTERN Selected Events", "Neutrino Energy [GeV]", "outputs/lantern_nuE.png");
-    draw_stacked_hist(WCNuE, "Wire-Cell Selected Events", "Neutrino Energy [GeV]", "outputs/wirecell_nuE.png");
-    draw_stacked_hist(eitherNuE, "Either Pandora or Lantern Selected Events", "Neutrino Energy [GeV]", "outputs/either_nuE.png");
+    draw_stacked_hist(pandCpiMom, "Pandora Selected Events", "Reconstructed Pi+/- Momentum [GeV/c]", "outputs/cut_pandora_cpi.png");
+    draw_stacked_hist(lantCpiMom, "LANTERN Selected Events", "Reconstructed Pi+/- Momentum [GeV/c]", "outputs/cut_lantern_cpi.png");
+    draw_stacked_hist(WCCpiMom, "Wire-Cell Selected Events", "Recounstructed Pi+/- Momentum [GeV/c]", "outputs/cut_wirecell_cpi.png");
+    draw_stacked_hist(pandNpiMom, "Pandora Selected Events", "Reconstructed Pi0 Momentum [GeV/c]", "outputs/cut_pandora_npi.png");
+    draw_stacked_hist(lantNpiMom, "LANTERN Selected Events", "Reconstructed Pi0 Momentum [GeV/c]", "outputs/cut_lantern_npi.png");
+    draw_stacked_hist(WCNpiMom, "Wire-Cell Selected Events", "Reconstructed Pi0 Momentum [GeV/c]", "outputs/cut_wirecell_npi.png");
+    draw_stacked_hist(pandNuE, "Pandora Selected Events", "Neutrino Energy [GeV]", "outputs/cut_pandora_nuE.png");
+    draw_stacked_hist(lantNuE, "LANTERN Selected Events", "Neutrino Energy [GeV]", "outputs/cut_lantern_nuE.png");
+    draw_stacked_hist(WCNuE, "Wire-Cell Selected Events", "Neutrino Energy [GeV]", "outputs/cut_wirecell_nuE.png");
+    draw_stacked_hist(eitherNuE, "Either Pandora or Lantern Selected Events", "Neutrino Energy [GeV]", "outputs/cut_either_nuE.png");
     draw_stacked_hist(trueNuE, "True Neutrino Energy", "Neutrino Energy [GeV]", "outputs/true_nuE.png");
-    draw_stacked_hist(pandTrueCpiMom, "Pandora Selected Events", "True Pi+/- Momentum [GeV/c]", "outputs/pandora_true_cpi.png");
-    draw_stacked_hist(lantTrueCpiMom, "LANTERN Selected Events", "True Pi+/- Momentum [GeV/c]", "outputs/lantern_true_cpi.png");
-    draw_stacked_hist(WCTrueCpiMom, "Wire-Cell Selected Events", "True Pi+/- Momentum [GeV/c]", "outputs/wirecell_true_cpi.png");
-    draw_stacked_hist(pandTrueNpiMom, "Pandora Selected Events", "True Pi0 Momentum [GeV/c]", "outputs/pandora_true_npi.png");
-    draw_stacked_hist(lantTrueNpiMom, "LANTERN Selected Events", "True Pi0 Momentum [GeV/c]", "outputs/lantern_true_npi.png");
-    draw_stacked_hist(WCTrueNpiMom, "Wire-Cell Selected Events", "True Pi0 Momentum [GeV/c]", "outputs/wirecell_true_npi.png");
+    draw_stacked_hist(pandTrueCpiMom, "Pandora Selected Events", "True Pi+/- Momentum [GeV/c]", "outputs/cut_pandora_true_cpi.png");
+    draw_stacked_hist(lantTrueCpiMom, "LANTERN Selected Events", "True Pi+/- Momentum [GeV/c]", "outputs/cut_lantern_true_cpi.png");
+    draw_stacked_hist(WCTrueCpiMom, "Wire-Cell Selected Events", "True Pi+/- Momentum [GeV/c]", "outputs/cut_wirecell_true_cpi.png");
+    draw_stacked_hist(pandTrueNpiMom, "Pandora Selected Events", "True Pi0 Momentum [GeV/c]", "outputs/cut_pandora_true_npi.png");
+    draw_stacked_hist(lantTrueNpiMom, "LANTERN Selected Events", "True Pi0 Momentum [GeV/c]", "outputs/cut_lantern_true_npi.png");
+    draw_stacked_hist(WCTrueNpiMom, "Wire-Cell Selected Events", "True Pi0 Momentum [GeV/c]", "outputs/cut_wirecell_true_npi.png");
 
     //save output tree
     outputTree->Write();
