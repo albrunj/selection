@@ -1363,6 +1363,7 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
         bool muon_mom_above_threshold = false;
         bool cPi_above_threshold = false;
         bool nPi_above_threshold = false;
+        bool cPi_contained = false;
         size_t nTrueParticles = true_pdg->size();
         bool true_muon = false;
         bool true_cpi = false;
@@ -1395,6 +1396,12 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
                         output_true_cpi_E = true_E->at(i);
                         output_true_cpi_mom = mom;
                     }
+                    Float_t end_x = true_endx->at(i);
+                    Float_t end_y = true_endy->at(i);
+                    Float_t end_z = true_endz->at(i);
+                    if (end_x > FV_X_MIN && end_x < FV_X_MAX &&
+                      end_y > FV_Y_MIN && end_y < FV_Y_MAX &&
+                      end_z > FV_Z_MIN && end_z < FV_Z_MAX) cPi_contained = true;
                 }
                 else if (pdg == PI_ZERO){
                     n_pi_zero++;
@@ -1415,7 +1422,7 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
             true_muon = true;
             n_true_muons+=weight;
         } 
-        if (numu_cc && in_fv && n_pi_plus == 1 && cPi_above_threshold) {
+        if (numu_cc && in_fv && n_pi_plus == 1 && cPi_above_threshold && cPi_contained) {
             true_cpi = true;
             n_true_cpis+=weight;
         }
@@ -1751,42 +1758,43 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
             }
         }
 
-        if(has_pipm_pand){
-            if(signal) pipm_pand_tp+=weight;
-            else if(!signal) pipm_pand_fp+=weight;
-            if(pipm_contained) {
-                if(signal) pipm_contained_pand_tp+=weight;
-                else if(!signal) pipm_contained_pand_fp+=weight;
-                if(pipm_energy_pass_pand){
-                    if(signal) pipm_energy_pand_tp+=weight;
-                    else if(!signal) pipm_energy_pand_fp+=weight;
-                    if(pipm_track_pass_pand){
-                        if(signal) pipm_track_pand_tp+=weight;
-                        else if(!signal) pipm_track_pand_fp+=weight;
-                        if(n_cpions_pand ==1){
-                            if(signal) pipm_one_pand_tp+=weight;
-                            else if(!signal) pipm_one_pand_fp+=weight;
-                            if(n_npions_pand == 1){
-                                if(signal) pi0_pand_tp+=weight;
-                                else if(!signal) pi0_pand_fp+=weight;
+        if(n_npions_pand == 1){
+            if (signal) pi0_pand_tp+=weight;
+            else if(!signal) pi0_pand_fp += weight;
+            if(has_pipm_pand){
+                if(signal) pipm_pand_tp+=weight;
+                else if(!signal) pipm_pand_fp+=weight;
+                if(pipm_contained) {
+                    if(signal) pipm_contained_pand_tp+=weight;
+                    else if(!signal) pipm_contained_pand_fp+=weight;
+                    if(pipm_energy_pass_pand){
+                        if(signal) pipm_energy_pand_tp+=weight;
+                        else if(!signal) pipm_energy_pand_fp+=weight;
+                        if(pipm_track_pass_pand){
+                            if(signal) pipm_track_pand_tp+=weight;
+                            else if(!signal) pipm_track_pand_fp+=weight;
+                            if(n_cpions_pand ==1){
+                                if(signal) pipm_one_pand_tp+=weight;
+                                else if(!signal) pipm_one_pand_fp+=weight;
                                 pand_selected = true;
                                 n_pand_selected+=weight;
                                 output_pand_selected = 1;
                                 if (true_muon) n_true_muons_pand+=weight;
                                 if (true_cpi) n_true_cpis_pand+=weight;
                                 if (true_npi) n_true_npis_pand+=weight;
+                            
                             }
-                            else if(signal) pi0_pand_fn+=weight;
+                            else if(signal) pipm_one_pand_fn+=weight;
                         }
-                        else if(signal) pipm_one_pand_fn+=weight;
+                        else if(signal) pipm_track_pand_fn+=weight;
                     }
-                    else if(signal) pipm_track_pand_fn+=weight;
+                    else if(signal) pipm_energy_pand_fn+=weight;
                 }
-                else if(signal) pipm_energy_pand_fn+=weight;
+                else if(signal) pipm_contained_pand_fn+=weight;
             }
-            else if(signal) pipm_contained_pand_fn+=weight;
+            else if(signal) pipm_pand_fn+=weight;
         }
-        else if(signal) pipm_pand_fn+=weight;
+        else if(signal) pi0_pand_fn += weight;
         
 
         //create histograms for stacked plot
@@ -2070,75 +2078,77 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
                 }
 
             }
-        }
-        if (has_pipm_lant){
-            if(signal) pipm_lant_tp += weight;
-            else if (!signal) pipm_lant_fp += weight;
-            if(pipm_contained_lant){
-                if(signal) pipm_contained_lant_tp += weight;
-                else if(!signal) pipm_contained_lant_fp += weight;
-                if(pipm_energy_lant){
-                    if (signal) pipm_energy_lant_tp += weight;
-                    else if (!signal) pipm_energy_lant_fp += weight;
-                    if(pipm_track_lant){
-                        if(signal) pipm_track_lant_tp += weight;
-                        else if(!signal) pipm_track_lant_fp += weight;
-                        if (n_cpions_lant == 1) {
-                            if (signal) pipm_one_lant_tp+=weight;
-                            else if (!signal) pipm_one_lant_fp+=weight;
+        
 
-                            size_t nShowers = lantern_nshr;
-                            Int_t current_leading_shower_idx = BOGUS_INDEX;
-                            Int_t current_subleading_shower_idx = BOGUS_INDEX;
-                            //pi0 candidate
-                            for (size_t j = 0; j < nShowers; ++j){
-                                bool isSecondary = lantern_shr_secondary[j];
-                                Float_t phscore = exp(lantern_shr_phscore[j]); //convert from log scale to linear scale for better interpretability, since the cut value is easier to understand in linear scale
-                                Float_t energy = lantern_shr_energy[j] / 1000.; //convert from MeV to GeV
-                                Float_t true_pdg = std::abs(lantern_shr_true_pid[j]);
-                                if (phscore > SHOWER_PHOTON_SCORE_CUT && !isSecondary){
-                                    lant_photon_true_pdg.push_back(true_pdg);
+            size_t nShowers = lantern_nshr;
+            Int_t current_leading_shower_idx = BOGUS_INDEX;
+            Int_t current_subleading_shower_idx = BOGUS_INDEX;
+            //pi0 candidate
+            for (size_t j = 0; j < nShowers; ++j){
+                bool isSecondary = lantern_shr_secondary[j];
+                Float_t phscore = exp(lantern_shr_phscore[j]); //convert from log scale to linear scale for better interpretability, since the cut value is easier to understand in linear scale
+                Float_t energy = lantern_shr_energy[j] / 1000.; //convert from MeV to GeV
+                Float_t true_pdg = std::abs(lantern_shr_true_pid[j]);
+                if (phscore > SHOWER_PHOTON_SCORE_CUT && !isSecondary){
+                    lant_photon_true_pdg.push_back(true_pdg);
     
-                                    if (current_leading_shower_idx == BOGUS_INDEX || current_subleading_shower_idx == BOGUS_INDEX){
-                                        if (energy > NEUTRAL_PI_SHR2_ENERGY_CUT){
-                                            if (current_leading_shower_idx == BOGUS_INDEX  && energy > NEUTRAL_PI_SHR1_ENERGY_CUT){
-                                                current_leading_shower_idx = j;
-                                            }
-                                            else if (current_subleading_shower_idx == BOGUS_INDEX){
-                                                current_subleading_shower_idx = j;
-                                            }
-                                        }
-                                    }  
-                                }
+                    if (current_leading_shower_idx == BOGUS_INDEX || current_subleading_shower_idx == BOGUS_INDEX){
+                        if (energy > NEUTRAL_PI_SHR2_ENERGY_CUT){
+                            if (current_leading_shower_idx == BOGUS_INDEX  && energy > NEUTRAL_PI_SHR1_ENERGY_CUT){
+                                current_leading_shower_idx = j;
+                            }
+                            else if (current_subleading_shower_idx == BOGUS_INDEX){
+                                current_subleading_shower_idx = j;
+                            }
+                        }
+                    }  
+                }
 
-                                if (current_leading_shower_idx != BOGUS_INDEX && current_subleading_shower_idx != BOGUS_INDEX){
-                                    float E1 = lantern_shr_energy[current_leading_shower_idx] / 1000.; //convert from MeV to GeV
-                                    float E2 = lantern_shr_energy[current_subleading_shower_idx] / 1000.; //convert from MeV to GeV
+                if (current_leading_shower_idx != BOGUS_INDEX && current_subleading_shower_idx != BOGUS_INDEX){
+                    float E1 = lantern_shr_energy[current_leading_shower_idx] / 1000.; //convert from MeV to GeV
+                    float E2 = lantern_shr_energy[current_subleading_shower_idx] / 1000.; //convert from MeV to GeV
                     
-                                    lead_shower_idx_lant = current_leading_shower_idx;
-                                    sublead_shower_idx_lant = current_subleading_shower_idx;
-                                    n_npions_lant++;
-                                    current_leading_shower_idx = BOGUS_INDEX; //reset for next showers
-                                    current_subleading_shower_idx = BOGUS_INDEX;
-                                    output_npi_E_lant = E1 + E2;
-                                    output_npi_p_lant = std::sqrt(output_npi_E_lant*output_npi_E_lant - PI_ZERO_MASS*PI_ZERO_MASS);
-                                }
-                            }
+                    lead_shower_idx_lant = current_leading_shower_idx;
+                    sublead_shower_idx_lant = current_subleading_shower_idx;
+                    n_npions_lant++;
+                    current_leading_shower_idx = BOGUS_INDEX; //reset for next showers
+                    current_subleading_shower_idx = BOGUS_INDEX;
+                    output_npi_E_lant = E1 + E2;
+                    output_npi_p_lant = std::sqrt(output_npi_E_lant*output_npi_E_lant - PI_ZERO_MASS*PI_ZERO_MASS);
+                }
+            }
 
-                            //pi0 candidate if only one shower passes selection (to help with efficiency, since pi0 reconstruction is not very efficient and we don't want to lose too many signal events, but still want to apply some selection to help with purity)
-                            if (n_npions_lant == 0 && ((current_leading_shower_idx != BOGUS_INDEX && current_subleading_shower_idx == BOGUS_INDEX))){
-                                float energy = lantern_shr_energy[current_leading_shower_idx] / 1000.; //convert from MeV to GeV
-                                if (energy > NEUTRAL_PI_ONESHR_ENERGY_CUT){
-                                    n_npions_lant = 1;
-                                    output_npi_E_lant = energy;
-                                    output_npi_p_lant = std::sqrt(energy*energy - PI_ZERO_MASS*PI_ZERO_MASS);
-                                    lead_shower_idx_lant = (current_leading_shower_idx != BOGUS_INDEX) ? current_leading_shower_idx : current_subleading_shower_idx;
-                                }
-                            }
+            //pi0 candidate if only one shower passes selection (to help with efficiency, since pi0 reconstruction is not very efficient and we don't want to lose too many signal events, but still want to apply some selection to help with purity)
+            if (n_npions_lant == 0 && ((current_leading_shower_idx != BOGUS_INDEX && current_subleading_shower_idx == BOGUS_INDEX))){
+                float energy = lantern_shr_energy[current_leading_shower_idx] / 1000.; //convert from MeV to GeV
+                if (energy > NEUTRAL_PI_ONESHR_ENERGY_CUT){
+                    n_npions_lant = 1;
+                    output_npi_E_lant = energy;
+                    output_npi_p_lant = std::sqrt(energy*energy - PI_ZERO_MASS*PI_ZERO_MASS);
+                    lead_shower_idx_lant = (current_leading_shower_idx != BOGUS_INDEX) ? current_leading_shower_idx : current_subleading_shower_idx;
+                }
+            }
+        }
 
-                            if(n_npions_lant == 1) {
-                                if (signal) pi0_lant_tp+=weight;
-                                else if (!signal) pi0_lant_fp+=weight;
+
+        if(n_npions_lant == 1) {
+            if(signal) pi0_lant_tp += weight;
+            else if(!signal) pi0_lant_fp += weight;
+            if (has_pipm_lant){
+                if(signal) pipm_lant_tp += weight;
+                else if (!signal) pipm_lant_fp += weight;
+                if(pipm_contained_lant){
+                    if(signal) pipm_contained_lant_tp += weight;
+                    else if(!signal) pipm_contained_lant_fp += weight;
+                    if(pipm_energy_lant){
+                        if (signal) pipm_energy_lant_tp += weight;
+                        else if (!signal) pipm_energy_lant_fp += weight;
+                        if(pipm_track_lant){
+                            if(signal) pipm_track_lant_tp += weight;
+                            else if(!signal) pipm_track_lant_fp += weight;
+                            if (n_cpions_lant == 1) {
+                                if (signal) pipm_one_lant_tp+=weight;
+                                else if (!signal) pipm_one_lant_fp+=weight;
                                 lant_selected = true;
                                 n_lant_selected+= weight;
                                 output_lant_selected = 1;
@@ -2146,18 +2156,17 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
                                 if (true_cpi) n_true_cpis_lant+= weight;
                                 if (true_npi) n_true_npis_lant+= weight;
                             }
-                            else if (signal) pi0_lant_fn+=weight;
-
+                            else if (signal) pipm_one_lant_fn+=weight;
                         }
-                        else if (signal) pipm_one_lant_fn+=weight;
+                        else if(signal) pipm_track_lant_fn += weight;
                     }
-                    else if(signal) pipm_track_lant_fn += weight;
+                    else if(signal) pipm_energy_lant_fn += weight;
                 }
-                else if(signal) pipm_energy_lant_fn += weight;
+                else if(signal) pipm_contained_lant_fn += weight;
             }
-            else if(signal) pipm_contained_lant_fn += weight;
+            else if(signal) pipm_lant_fn += weight;
         }
-        else if(signal) pipm_lant_fn += weight;
+        else if(signal) pi0_lant_fn += weight;
 
 
         if (lant_selected) {
@@ -2367,6 +2376,8 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
             muon_candidate_idx_wc = muon_candidate_indices_wc[0];
         }
 
+        bool has_pi0_wc = false;
+
         if(in_fv_wc && n_cont_wc >=1){
             if(signal) fv_wc_tp+=weight;
             else if(!signal) fv_wc_fp+=weight;
@@ -2386,6 +2397,29 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
                                 if(signal) muon_track_wc_tp+=weight;
                                 else if(!signal) muon_track_wc_fp+=weight;
                                 presel_wc = true;
+                                if(kine_pi0_flag == 1 && kine_pi0_e1 > NEUTRAL_PI_SHR1_ENERGY_CUT && kine_pi0_e2 > NEUTRAL_PI_SHR2_ENERGY_CUT){
+                                    if (signal) pi0_wc_tp+=weight;
+                                    else if (!signal) pi0_wc_fp+=weight;
+                                    if(kine_pi0_mass * 0.001 > NEUTRAL_PI_INVARM_MIN_CUT && kine_pi0_mass *0.001 < NEUTRAL_PI_INVARM_MAX_CUT){
+                                        if (signal) pi0_mass_wc_tp+=weight;
+                                        else if (!signal) pi0_mass_wc_fp+=weight;
+                                        if(kine_pi0_openangle < SHOWER_OPEN_ANGLE_CUT && kine_pi0_openangle > 0){
+                                            if (signal) pi0_openangle_wc_tp+=weight;
+                                            else if (!signal) pi0_openangle_wc_fp+=weight;
+                                            if(kine_pi0_conv1_dist < NEUTRAL_PI_CONV_DIST_CUT_1 && kine_pi0_conv2_dist < NEUTRAL_PI_CONV_DIST_CUT_2){
+                                                if (signal) pi0_conv_dist_wc_tp+=weight;
+                                                else if (!signal) pi0_conv_dist_wc_fp+=weight;
+                                                output_npi_E_wc = (kine_pi0_e1 + kine_pi0_e2) * 0.001; //convert from MeV to GeV
+                                                output_npi_p_wc = std::sqrt(output_npi_E_wc*output_npi_E_wc - PI_ZERO_MASS*PI_ZERO_MASS);
+                                                has_pi0_wc = true;
+                                            }
+                                            else if (signal) pi0_conv_dist_wc_fn += weight;
+                                        }
+                                        else if (signal) pi0_openangle_wc_fn += weight;
+                                    }
+                                    else if (signal) pi0_mass_wc_fn += weight;
+                                }
+                                else if (signal) pi0_wc_fn += weight;
                             }
                             else if(signal) muon_track_wc_fn+=weight;
                         }
@@ -2450,7 +2484,7 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
                 }
             }
 
-            if (has_pipm_wc){
+            if (has_pipm_wc && has_pi0_wc){
                 if(signal) pipm_wc_tp += weight;
                 else if(!signal) pipm_wc_fp += weight;
                 if(pipm_contained_wc){
@@ -2465,34 +2499,12 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
                             if (n_cpions_wc == 1) {
                                 if (signal) pipm_one_wc_tp+=weight;
                                 else if (!signal) pipm_one_wc_fp+=weight;
-                                if(kine_pi0_flag == 1 && kine_pi0_e1 > NEUTRAL_PI_SHR1_ENERGY_CUT && kine_pi0_e2 > NEUTRAL_PI_SHR2_ENERGY_CUT){
-                                    if (signal) pi0_wc_tp+=weight;
-                                    else if (!signal) pi0_wc_fp+=weight;
-                                    if(kine_pi0_mass * 0.001 > NEUTRAL_PI_INVARM_MIN_CUT && kine_pi0_mass *0.001 < NEUTRAL_PI_INVARM_MAX_CUT){
-                                        if (signal) pi0_mass_wc_tp+=weight;
-                                        else if (!signal) pi0_mass_wc_fp+=weight;
-                                        if(kine_pi0_openangle < SHOWER_OPEN_ANGLE_CUT && kine_pi0_openangle > 0){
-                                            if (signal) pi0_openangle_wc_tp+=weight;
-                                            else if (!signal) pi0_openangle_wc_fp+=weight;
-                                            if(kine_pi0_conv1_dist < NEUTRAL_PI_CONV_DIST_CUT_1 && kine_pi0_conv2_dist < NEUTRAL_PI_CONV_DIST_CUT_2){
-                                                if (signal) pi0_conv_dist_wc_tp+=weight;
-                                                else if (!signal) pi0_conv_dist_wc_fp+=weight;
-                                                output_npi_E_wc = (kine_pi0_e1 + kine_pi0_e2) * 0.001; //convert from MeV to GeV
-                                                output_npi_p_wc = std::sqrt(output_npi_E_wc*output_npi_E_wc - PI_ZERO_MASS*PI_ZERO_MASS);
-                                                wc_selected = true;
-                                                n_wc_selected+= weight;
-                                                output_wc_selected = 1;
-                                                if (true_muon) n_true_muons_wc+= weight;
-                                                if (true_cpi) n_true_cpis_wc+= weight;
-                                                if (true_npi) n_true_npis_wc+= weight;
-                                            }
-                                            else if (signal) pi0_conv_dist_wc_fn+=weight;
-                                        }
-                                        else if (signal) pi0_openangle_wc_fn+=weight;
-                                    }
-                                    else if (signal) pi0_mass_wc_fn+=weight;
-                                }
-                                else if (signal) pi0_wc_fn+=weight;
+                                wc_selected = true;
+                                n_wc_selected+= weight;
+                                output_wc_selected = 1;
+                                if (true_muon) n_true_muons_wc+= weight;
+                                if (true_cpi) n_true_cpis_wc+= weight;
+                                if (true_npi) n_true_npis_wc+= weight;
                             }
                             else if (signal) pipm_one_wc_fn+=weight;
                         }
@@ -2638,67 +2650,72 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
     }
 
     //calculate efficiency and purity for pandora selection
-    std::vector<std::string> pandora_cuts = {"Fiducial", "#nu_{#mu} CC", "2 MIP", "#mu Candidate", "E_{mu} Cut",
-                                                "l_{#mu} Cut", "#pi^{+/-} Candidate", "#pi^{+/-} Contained",
-                                                "p_{#pi^{+/-}} Cut", "l_{#pi^{+/-}} Cut", "1 #pi^{+/-}", "#pi^{0} Candidate"};
+    std::vector<std::string> pandora_cuts = {"Fiducial", "#nu_{#mu} CC", "2 MIP", "#mu Candidate", "E_{#mu} Cut",
+                                                "l_{#mu} Cut", "#pi^{0} Candidate", "#pi^{+/-} Candidate", "#pi^{+/-} Contained",
+                                                "p_{#pi^{+/-}} Cut", "l_{#pi^{+/-}} Cut", "1 #pi^{+/-}"};
 
     std::vector<double> pandora_efficiencies = {static_cast<double>(fv_pand_tp) / (n_signal), static_cast<double>(numu_pand_tp) / (n_signal),
                                                 static_cast<double>(mipTracks_pand_tp) / (n_signal), static_cast<double>(muon_pand_tp) / (n_signal),
-                                                static_cast<double>(muon_energy_pand_tp) / (n_signal), static_cast<double>(muon_track_pand_tp) / (n_signal),
-                                                static_cast<double>(pipm_pand_tp) / (n_signal), static_cast<double>(pipm_contained_pand_tp) / (n_signal),
-                                                static_cast<double>(pipm_energy_pand_tp) / (n_signal), static_cast<double>(pipm_track_pand_tp) / (n_signal),
-                                                static_cast<double>(pipm_one_pand_tp) / (n_signal), static_cast<double>(pi0_pand_tp) / (n_signal)};
+                                                static_cast<double>(muon_energy_pand_tp) / (n_signal), static_cast<double>(muon_track_pand_tp) / (n_signal), 
+                                                static_cast<double>(pi0_pand_tp) / (n_signal), static_cast<double>(pipm_pand_tp) / (n_signal), 
+                                                static_cast<double>(pipm_contained_pand_tp) / (n_signal), static_cast<double>(pipm_energy_pand_tp) / (n_signal), 
+                                                static_cast<double>(pipm_track_pand_tp) / (n_signal), static_cast<double>(pipm_one_pand_tp) / (n_signal)};
 
     std::vector<double> pandora_purities = {static_cast<double>(fv_pand_tp) / (fv_pand_tp + fv_pand_fp), static_cast<double>(numu_pand_tp) / (numu_pand_tp + numu_pand_fp),
                                                 static_cast<double>(mipTracks_pand_tp) / (mipTracks_pand_tp + mipTracks_pand_fp), static_cast<double>(muon_pand_tp) / (muon_pand_tp + muon_pand_fp),
-                                                static_cast<double>(muon_energy_pand_tp) / (muon_energy_pand_tp + muon_energy_pand_fp), static_cast<double>(muon_track_pand_tp) / (muon_track_pand_tp + muon_track_pand_fp),
+                                                static_cast<double>(muon_energy_pand_tp) / (muon_energy_pand_tp + muon_energy_pand_fp), static_cast<double>(muon_track_pand_tp) / (muon_track_pand_tp + muon_track_pand_fp), 
+                                                static_cast<double>(pi0_pand_tp) / (pi0_pand_tp + pi0_pand_fp),
                                                 static_cast<double>(pipm_pand_tp) / (pipm_pand_tp + pipm_pand_fp), static_cast<double>(pipm_contained_pand_tp) / (pipm_contained_pand_tp + pipm_contained_pand_fp),
                                                 static_cast<double>(pipm_energy_pand_tp) / (pipm_energy_pand_tp + pipm_energy_pand_fp), static_cast<double>(pipm_track_pand_tp) / (pipm_track_pand_tp + pipm_track_pand_fp),
-                                                static_cast<double>(pipm_one_pand_tp) / (pipm_one_pand_tp + pipm_one_pand_fp), static_cast<double>(pi0_pand_tp) / (pi0_pand_tp + pi0_pand_fp)};
+                                                static_cast<double>(pipm_one_pand_tp) / (pipm_one_pand_tp + pipm_one_pand_fp)};
 
 
     //calculate efficiency and purity for lantern selection
-    std::vector<std::string> lantern_cuts = {"Fiducial", "#nu_{#mu} CC", "2 MIP", "#mu Candidate", "E_{mu} Cut",
-                                                "l_{#mu} Cut", "#pi^{+/-} Candidate", "#pi^{+/-} Contained",
-                                                "p_{#pi^{+/-}} Cut", "l_{#pi^{+/-}} Cut", "1 #pi^{+/-}", "#pi^{0} Candidate"};
+    std::vector<std::string> lantern_cuts = {"Fiducial", "#nu_{#mu} CC", "2 MIP", "#mu Candidate", "E_{#mu} Cut",
+                                                "l_{#mu} Cut", "#pi^{0} Candidate", "#pi^{+/-} Candidate", "#pi^{+/-} Contained",
+                                                "p_{#pi^{+/-}} Cut", "l_{#pi^{+/-}} Cut", "1 #pi^{+/-}"};
                                                 
     std::vector<double> lantern_efficiencies = {static_cast<double>(fv_lant_tp) / (n_signal), static_cast<double>(numu_lant_tp) / (n_signal),
                                                 static_cast<double>(mipTracks_lant_tp) / (n_signal), static_cast<double>(muon_lant_tp) / (n_signal),
-                                                static_cast<double>(muon_energy_lant_tp) / (n_signal), static_cast<double>(muon_track_lant_tp) / (n_signal),
+                                                static_cast<double>(muon_energy_lant_tp) / (n_signal), static_cast<double>(muon_track_lant_tp) / (n_signal), 
+                                                static_cast<double>(pi0_lant_tp) / (n_signal),
                                                 static_cast<double>(pipm_lant_tp) / (n_signal), static_cast<double>(pipm_contained_lant_tp) / (n_signal),
                                                 static_cast<double>(pipm_energy_lant_tp) / (n_signal), static_cast<double>(pipm_track_lant_tp) / (n_signal),
-                                                static_cast<double>(pipm_one_lant_tp) / (n_signal), static_cast<double>(pi0_lant_tp) / (n_signal)};
+                                                static_cast<double>(pipm_one_lant_tp) / (n_signal)};
 
     std::vector<double> lantern_purities = {static_cast<double>(fv_lant_tp) / (fv_lant_tp + fv_lant_fp), static_cast<double>(numu_lant_tp) / (numu_lant_tp + numu_lant_fp),
                                                 static_cast<double>(mipTracks_lant_tp) / (mipTracks_lant_tp + mipTracks_lant_fp), static_cast<double>(muon_lant_tp) / (muon_lant_tp + muon_lant_fp),
-                                                static_cast<double>(muon_energy_lant_tp) / (muon_energy_lant_tp + muon_energy_lant_fp), static_cast<double>(muon_track_lant_tp) / (muon_track_lant_tp + muon_track_lant_fp),
+                                                static_cast<double>(muon_energy_lant_tp) / (muon_energy_lant_tp + muon_energy_lant_fp), static_cast<double>(muon_track_lant_tp) / (muon_track_lant_tp + muon_track_lant_fp), 
+                                                static_cast<double>(pi0_lant_tp) / (pi0_lant_tp + pi0_lant_fp),
                                                 static_cast<double>(pipm_lant_tp) / (pipm_lant_tp + pipm_lant_fp), static_cast<double>(pipm_contained_lant_tp) / (pipm_contained_lant_tp + pipm_contained_lant_fp),
                                                 static_cast<double>(pipm_energy_lant_tp) / (pipm_energy_lant_tp + pipm_energy_lant_fp), static_cast<double>(pipm_track_lant_tp) / (pipm_track_lant_tp + pipm_track_lant_fp),
-                                                static_cast<double>(pipm_one_lant_tp) / (pipm_one_lant_tp + pipm_one_lant_fp), static_cast<double>(pi0_lant_tp) / (pi0_lant_tp + pi0_lant_fp)};
+                                                static_cast<double>(pipm_one_lant_tp) / (pipm_one_lant_tp + pipm_one_lant_fp)};
 
     //calculate efficiency and purity for wirecell selection
-    std::vector<std::string> wirecell_cuts = {"Fiducial", "#nu_{#mu} CC", "2 MIP", "#mu Candidate", "E_{mu} Cut",
-                                                "l_{#mu} Cut", "#pi^{+/-} Candidate", "#pi^{+/-} Contained",
-                                                "p_{#pi^{+/-}} Cut", "l_{#pi^{+/-}} Cut", "1 #pi^{+/-}", "#pi^{0} Candidate",
-                                                "m_{#gamma} Cut", "#theta_{#gamma} Cut", "d_{#gamma} Cut"};
+    std::vector<std::string> wirecell_cuts = {"Fiducial", "#nu_{#mu} CC", "2 MIP", "#mu Candidate", "E_{#mu} Cut",
+                                                "l_{#mu} Cut", "#pi^{0} Candidate",
+                                                "m_{#gamma} Cut", "#theta_{#gamma} Cut", "d_{#gamma} Cut", "#pi^{+/-} Candidate", "#pi^{+/-} Contained",
+                                                "p_{#pi^{+/-}} Cut", "l_{#pi^{+/-}} Cut", "1 #pi^{+/-}"};
                                                 
     std::vector<double> wirecell_efficiencies = {static_cast<double>(fv_wc_tp) / (n_signal), static_cast<double>(numu_wc_tp) / (n_signal),
                                                 static_cast<double>(mipTracks_wc_tp) / (n_signal), static_cast<double>(muon_wc_tp) / (n_signal),
-                                                static_cast<double>(muon_energy_wc_tp) / (n_signal), static_cast<double>(muon_track_wc_tp) / (n_signal),
+                                                static_cast<double>(muon_energy_wc_tp) / (n_signal), static_cast<double>(muon_track_wc_tp) / (n_signal), 
+                                                static_cast<double>(pi0_wc_tp) / (n_signal),
+                                                static_cast<double>(pi0_mass_wc_tp) / (n_signal), static_cast<double>(pi0_openangle_wc_tp) / (n_signal),
+                                                static_cast<double>(pi0_conv_dist_wc_tp) / (n_signal),
                                                 static_cast<double>(pipm_wc_tp) / (n_signal), static_cast<double>(pipm_contained_wc_tp) / (n_signal),
                                                 static_cast<double>(pipm_energy_wc_tp) / (n_signal), static_cast<double>(pipm_track_wc_tp) / (n_signal),
-                                                static_cast<double>(pipm_one_wc_tp) / (n_signal), static_cast<double>(pi0_wc_tp) / (n_signal),
-                                                static_cast<double>(pi0_mass_wc_tp) / (n_signal), static_cast<double>(pi0_openangle_wc_tp) / (n_signal),
-                                                static_cast<double>(pi0_conv_dist_wc_tp) / (n_signal)};
+                                                static_cast<double>(pipm_one_wc_tp) / (n_signal)};
 
     std::vector<double> wirecell_purities = {static_cast<double>(fv_wc_tp) / (fv_wc_tp + fv_wc_fp), static_cast<double>(numu_wc_tp) / (numu_wc_tp + numu_wc_fp),
                                                 static_cast<double>(mipTracks_wc_tp) / (mipTracks_wc_tp + mipTracks_wc_fp), static_cast<double>(muon_wc_tp) / (muon_wc_tp + muon_wc_fp),
-                                                static_cast<double>(muon_energy_wc_tp) / (muon_energy_wc_tp + muon_energy_wc_fp), static_cast<double>(muon_track_wc_tp) / (muon_track_wc_tp + muon_track_wc_fp),
+                                                static_cast<double>(muon_energy_wc_tp) / (muon_energy_wc_tp + muon_energy_wc_fp), static_cast<double>(muon_track_wc_tp) / (muon_track_wc_tp + muon_track_wc_fp), 
+                                                static_cast<double>(pi0_wc_tp) / (pi0_wc_tp + pi0_wc_fp),
+                                                static_cast<double>(pi0_mass_wc_tp) / (pi0_mass_wc_tp + pi0_mass_wc_fp), static_cast<double>(pi0_openangle_wc_tp) / (pi0_openangle_wc_tp + pi0_openangle_wc_fp),
+                                                static_cast<double>(pi0_conv_dist_wc_tp) / (pi0_conv_dist_wc_tp + pi0_conv_dist_wc_fp),
                                                 static_cast<double>(pipm_wc_tp) / (pipm_wc_tp + pipm_wc_fp), static_cast<double>(pipm_contained_wc_tp) / (pipm_contained_wc_tp + pipm_contained_wc_fp),
                                                 static_cast<double>(pipm_energy_wc_tp) / (pipm_energy_wc_tp + pipm_energy_wc_fp), static_cast<double>(pipm_track_wc_tp) / (pipm_track_wc_tp + pipm_track_wc_fp),
-                                                static_cast<double>(pipm_one_wc_tp) / (pipm_one_wc_tp + pipm_one_wc_fp), static_cast<double>(pi0_wc_tp) / (pi0_wc_tp + pi0_wc_fp),
-                                                static_cast<double>(pi0_mass_wc_tp) / (pi0_mass_wc_tp + pi0_mass_wc_fp), static_cast<double>(pi0_openangle_wc_tp) / (pi0_openangle_wc_tp + pi0_openangle_wc_fp),
-                                                static_cast<double>(pi0_conv_dist_wc_tp) / (pi0_conv_dist_wc_tp + pi0_conv_dist_wc_fp)};
+                                                static_cast<double>(pipm_one_wc_tp) / (pipm_one_wc_tp + pipm_one_wc_fp)};
 
     //calculate efficiency and purity for either selection
     double either_selected_efficiency = static_cast<double>(either_tp) / (either_tp + either_fn);
@@ -2706,31 +2723,31 @@ void cutFocusedSelection (const char* inputFileName, const char* outputFileName,
 
 
     //pid purity and efficiency calculations
-    double pand_muon_purity = static_cast<double>(n_true_muons_pand) / (pi0_pand_tp + pi0_pand_fp);
-    double pand_cpion_purity = static_cast<double>(n_true_cpis_pand) / (pi0_pand_tp + pi0_pand_fp);
-    double pand_npion_purity = static_cast<double>(n_true_npis_pand) / (pi0_pand_tp + pi0_pand_fp);
-    double lant_muon_purity = static_cast<double>(n_true_muons_lant) / (pi0_lant_tp + pi0_lant_fp);
-    double lant_cpion_purity = static_cast<double>(n_true_cpis_lant) / (pi0_lant_tp + pi0_lant_fp);
-    double lant_npion_purity = static_cast<double>(n_true_npis_lant) / (pi0_lant_tp + pi0_lant_fp);
-    double wc_muon_purity = static_cast<double>(n_true_muons_wc) / (pi0_conv_dist_wc_tp + pi0_conv_dist_wc_fp);
-    double wc_cpion_purity = static_cast<double>(n_true_cpis_wc) / (pi0_conv_dist_wc_tp + pi0_conv_dist_wc_fp);
-    double wc_npion_purity = static_cast<double>(n_true_npis_wc) / (pi0_conv_dist_wc_tp + pi0_conv_dist_wc_fp);
+    double pand_muon_purity = static_cast<double>(n_true_muons_pand) / (n_pand_selected);
+    double pand_cpion_purity = static_cast<double>(n_true_cpis_pand) / (n_pand_selected);
+    double pand_npion_purity = static_cast<double>(n_true_npis_pand) / (n_pand_selected);
+    double lant_muon_purity = static_cast<double>(n_true_muons_lant) / (n_lant_selected);
+    double lant_cpion_purity = static_cast<double>(n_true_cpis_lant) / (n_lant_selected);
+    double lant_npion_purity = static_cast<double>(n_true_npis_lant) / (n_lant_selected);
+    double wc_muon_purity = static_cast<double>(n_true_muons_wc) / (n_wc_selected);
+    double wc_cpion_purity = static_cast<double>(n_true_cpis_wc) / (n_wc_selected);
+    double wc_npion_purity = static_cast<double>(n_true_npis_wc) / (n_wc_selected);
     double either_muon_purity = static_cast<double>(n_true_muons_either) / (either_selected_count);
     double either_cpion_purity = static_cast<double>(n_true_cpis_either) / (either_selected_count);
     double either_npion_purity = static_cast<double>(n_true_npis_either) / (either_selected_count);
 
     double pot_scale = full_pot / pot;
     double scaled_signal = n_signal * pot_scale;
-    double scaled_pand_selected = (pi0_pand_tp + pi0_pand_fp) * pot_scale;
-    double scaled_lant_selected = (pi0_lant_tp + pi0_lant_fp) * pot_scale;
-    double scaled_wc_selected = (pi0_conv_dist_wc_tp + pi0_conv_dist_wc_fp) * pot_scale;
+    double scaled_pand_selected = (n_pand_selected) * pot_scale;
+    double scaled_lant_selected = (n_lant_selected) * pot_scale;
+    double scaled_wc_selected = (n_wc_selected) * pot_scale;
     double scaled_either_selected = either_selected_count * pot_scale;
 
     //print results
     std::cout << "Number of signal events: " << n_signal << std::endl;
-    std::cout << "Number of selected pandora events: " << pi0_pand_tp + pi0_pand_fp << std::endl;
-    std::cout << "Number of selected Lantern events: " << pi0_lant_tp + pi0_lant_fp << std::endl;
-    std::cout << "Number of selected wirecell events: " << pi0_conv_dist_wc_tp + pi0_conv_dist_wc_fp << std::endl;
+    std::cout << "Number of selected pandora events: " << n_pand_selected << std::endl;
+    std::cout << "Number of selected Lantern events: " << n_lant_selected << std::endl;
+    std::cout << "Number of selected wirecell events: " << n_wc_selected << std::endl;
     std::cout << "Number of selected either events: " << either_selected_count << std::endl;
 
     std::cout << "Scaled number of signal events (to full POT): " << scaled_signal << std::endl;

@@ -703,7 +703,7 @@ void numuCC1cpi1npi (const char* inputFileName, const char* outputFileName, cons
         return;
     }
 
-    Double_t potEvent = 0.0;
+    Float_t potEvent = 0.0;
     potTree->SetBranchAddress("pot", &potEvent);
 
     double pot = 0.0;
